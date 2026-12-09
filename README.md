@@ -1,7 +1,11 @@
 # DBForge
 
-MariaDB SQL practice for COMP6799 Database Technology: 5 stages × 20 lab-style questions on the lab ERD
+<<<<<<< HEAD
+MariaDB SQL practice for: 5 stages × 20 lab-style questions on the lab ERD
 (MsCustomer, MsStaff, MsWallet, TransactionHeader, TransactionDetail), graded out of 100 in the browser.
+=======
+SQL practice: 5 stages × 20 questions, SQL Server syntax, graded out of 100 in the browser.
+>>>>>>> e88e842d01517c6911a2d13e091a189de679acde
 
 ## Run locally
 - **Quick, no account:** double-click `index.html`. You play as a guest and progress stays in this browser.
