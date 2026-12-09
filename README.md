@@ -1,6 +1,6 @@
 # DBForge
 
-SQL practice for COMP6799 Database Technology: 5 stages × 20 questions, SQL Server syntax, graded out of 100 in the browser.
+SQL practice: 5 stages × 20 questions, SQL Server syntax, graded out of 100 in the browser.
 
 ## Use
 Double-click `index.html`. No install, server or internet needed. Progress is saved in the browser (localStorage).
