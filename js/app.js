@@ -22,8 +22,8 @@
   const T = {
     loadFail: ['Could not start the SQL engine. Try another browser.', 'Mesin SQL gagal dimulai. Coba browser lain.'],
     heroTitle: ['Forge your <span>SQL</span>', 'Tempa <span>SQL</span>-mu'],
-    heroText: ['Five forges, 20 lab-style tasks each, built on the COMP6799 criteria. Read the task, write the query in MariaDB syntax, strike, and see your score with hints and an explanation. Score 70+ on a stage to unlock the next one.',
-      'Lima tempaan, masing-masing 20 soal gaya lab, mengikuti kriteria COMP6799. Baca soal, tulis query dengan sintaks MariaDB, tempa, lalu lihat skor beserta petunjuk dan penjelasannya. Dapatkan skor 70+ di satu stage untuk membuka stage berikutnya.'],
+    heroText: ['Five forges, 20 tasks each. Read the task, write the query in MariaDB syntax, strike, and see your score with hints and an explanation. Score 70+ on a stage to unlock the next one.',
+      'Lima tempaan, masing-masing 20 soal. Baca soal, tulis query dengan sintaks MariaDB, tempa, lalu lihat skor beserta petunjuk dan penjelasannya. Dapatkan skor 70+ di satu stage untuk membuka stage berikutnya.'],
     cont: ['Continue', 'Lanjutkan'], start: ['Start', 'Mulai'],
     points: ['Forge points', 'Poin tempa'], cleared: ['Stages cleared', 'Stage selesai'], mastered: ['Perfect answers', 'Jawaban sempurna'],
     nextRank: ['Next rank: clear {stage} with {pass}+ to reach {rank}.', 'Rank berikutnya: selesaikan {stage} dengan skor {pass}+ untuk mencapai {rank}.'],
