@@ -469,3 +469,28 @@ table.grid tr.miss td { background: rgba(255, 204, 77, .16); }
 .sw.extra { background: rgba(255, 107, 90, .6); margin-left: 0; }
 .sw.miss { background: rgba(255, 204, 77, .6); }
 .sync.pending i { background: var(--warn); }
+
+/* ---------- study ---------- */
+.study { display: grid; gap: 18px; max-width: 1100px; margin: 0 auto; }
+.study h1 { font-size: 34px; }
+.study h2 { font-size: 20px; margin-top: 8px; }
+.study h3 { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+.study p { margin: 0; }
+.study-head { display: grid; gap: 6px; }
+.study-top { display: flex; justify-content: space-between; gap: 10px; }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.lcard { display: grid; gap: 8px; align-content: start; text-align: left; padding: 16px; transition: transform .15s, border-color .15s; }
+.lcard:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--ember) 55%, var(--line)); }
+.lcard h3 { font-size: 18px; color: var(--text); margin: 0; }
+.lcard .tag { justify-self: start; }
+.lstate { font-size: 12px; color: var(--faint); }
+.lstate.ok { color: var(--good); }
+.two, .ex-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.two > *, .ex-body > *, .study .pcard > * { min-width: 0; }
+.rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.example { padding: 16px; display: grid; gap: 10px; }
+.ex-head { display: flex; align-items: center; gap: 10px; }
+.ex-head h3 { margin: 0; color: var(--text); font-size: 16px; }
+.study-sql { width: 100%; min-height: 150px; resize: vertical; background: #0d0b0a; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 14px/1.6 var(--mono); }
+.study-sql:focus { border-color: color-mix(in srgb, var(--ember) 60%, var(--line)); outline: none; box-shadow: 0 0 0 3px rgba(255, 122, 26, .12); }
+@media (max-width: 860px) { .two, .ex-body { grid-template-columns: 1fr; } }

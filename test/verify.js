@@ -3,7 +3,7 @@
 // Run: node test/verify.js
 const path = require('path');
 const root = path.join(__dirname, '..');
-for (const f of ['data', 'engine', 'grader', 'questions/stage1', 'questions/stage2', 'questions/stage3', 'questions/stage4', 'questions/stage5'])
+for (const f of ['data', 'engine', 'grader', 'questions/stage1', 'questions/stage2', 'questions/stage3', 'questions/stage4', 'questions/stage5', 'lessons'])
   require(path.join(root, 'js', f + '.js'));
 const initSqlJs = require(path.join(root, 'vendor', 'sql-wasm-inline.js'));
 const { engine, grade, stages } = globalThis.DBF;
@@ -145,6 +145,26 @@ engine.init(initSqlJs).then(() => {
     'ALTER TABLE MsCustomer ADD FavoriteWalletID INT; ALTER TABLE MsCustomer ADD CONSTRAINT fk FOREIGN KEY (FavoriteWalletID) REFERENCES MsWallet(WalletID);'];
   works.forEach((s) => { checks++; try { engine.run(s).db.close(); } catch (e) { fail('engine', `should work: ${s} -> ${e.en}`); } });
   rejected.forEach((s) => { checks++; try { engine.run(s).db.close(); fail('engine', `should be rejected: ${s}`); } catch (e) { /* expected */ } });
+
+  // Study material: every example runs, every exercise answer scores 100, no HAVING.
+  const { lessons, lessonQuestion } = globalThis.DBF;
+  lessons.forEach((l) => {
+    if (/HAVING/i.test(JSON.stringify(l))) fail(l.id, 'HAVING is not in the exam');
+    l.examples.forEach((e, i) => {
+      checks++;
+      try {
+        const r = grade(lessonQuestion(l, e.sql), e.sql);
+        if (r.score !== 100 || !r.expected || !r.expected.rows.length) fail(`lesson ${l.id} example ${i + 1}`, `score ${r.score}, ${r.notes.map((n) => n.en).join(' | ')}`);
+      } catch (err) { fail(`lesson ${l.id} example ${i + 1}`, err.en || err.message); }
+    });
+    checks++;
+    const q = lessonQuestion(l);
+    try {
+      const r = grade(q, q.sql);
+      if (r.score !== 100) fail(`lesson ${l.id} exercise`, `score ${r.score}: ${r.notes.map((n) => n.en).join(' | ')}`);
+    } catch (err) { fail(`lesson ${l.id} exercise`, err.en || err.message); }
+  });
+  console.log(`lessons: ${lessons.length} checked`);
 
   // Cascade: deleting a header removes its details.
   checks++;

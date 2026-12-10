@@ -31,7 +31,7 @@
     nextRank: ['Next rank: clear {stage} with {pass}+ to reach {rank}.', 'Rank berikutnya: selesaikan {stage} dengan skor {pass}+ untuk mencapai {rank}.'],
     nextMaster: ['Score 90+ on every stage to become Grandmaster.', 'Dapatkan 90+ di semua stage untuk menjadi Grandmaster.'],
     topRank: ['Highest rank reached. The forge is yours.', 'Rank tertinggi tercapai. Tempaan ini milikmu.'],
-    stagesTitle: ['Stages', 'Stage'], stagesNote: ['Each stage follows the criteria weights below.', 'Setiap stage mengikuti bobot kriteria di bawah.'],
+    stagesTitle: ['Stages', 'Stage'], stagesNote: ['Each stage follows the topic weights below.', 'Setiap stage mengikuti bobot topik di bawah.'],
     best: ['Best', 'Terbaik'], notPlayed: ['Not forged yet', 'Belum ditempa'], locked: ['Locked', 'Terkunci'],
     unlockNeed: ['Score {pass}+ on the previous stage to unlock.', 'Dapatkan skor {pass}+ di stage sebelumnya untuk membuka.'],
     questions: ['questions', 'soal'], weight: ['weight', 'bobot'],
@@ -64,6 +64,7 @@
     foot: ['Graded in your browser: SQLite set up to behave like the older MariaDB used in the lab. Rare syntax may behave differently from real MariaDB.',
       'Dinilai di browser: SQLite yang dibuat berperilaku seperti MariaDB versi lama di lab. Sintaks yang jarang dipakai bisa berbeda dari MariaDB asli.'],
     erdHint: ['click to enlarge', 'klik untuk memperbesar'], hide: ['Hide', 'Sembunyikan'], show: ['Show', 'Tampilkan'], close: ['Close', 'Tutup'],
+    study: ['Study', 'Materi'],
     // account
     signIn: ['Sign in', 'Masuk'], signUp: ['Create account', 'Buat akun'], username: ['Username', 'Username'], password: ['Password', 'Kata sandi'],
     displayName: ['Display name', 'Nama tampilan'], guest: ['Continue as guest', 'Lanjut sebagai tamu'],
@@ -256,6 +257,8 @@
     return out + esc(src.slice(last)) + '\n';
   }
 
+  DBF.highlight = highlight;
+
   /* ---------- tables ---------- */
   function grid(res, marked, mark) {
     if (!res) return '';
@@ -403,6 +406,7 @@
           <h1>${t('heroTitle')}</h1>
           <p>${t('heroText')}</p>
           <button class="btn primary" data-action="stage" data-stage="${resumeIdx}">${hammerBtn()} ${resuming ? t('cont') : t('start')}: ${esc(L(stages[resumeIdx].name))}</button>
+          <button class="btn" data-action="study">📖 ${t('study')}</button>
         </div>
         <button class="panel rank-card" style="--metal:${rankMetal(r)}" data-action="profile">
           <div class="rank-top"><div class="rank-medal">${ICONS.hammer}</div><div><span class="muted">Rank</span><h2>${esc(L(RANKS[r]))}</h2></div></div>
@@ -806,6 +810,9 @@
     if (view.screen === 'auth' || view.screen === 'loading') acct.innerHTML = '';
     else if (account.mode === 'user') acct.innerHTML = `${account.user.isAdmin ? '<button class="btn sm admin-btn" data-action="admin">Admin</button>' : ''}<button class="avatar-btn" data-action="profile" aria-label="${t('profile')}"><span class="avatar sm">${esc(initials(account.user.displayName))}</span><span class="who">${esc(account.user.displayName)}</span></button>`;
     else acct.innerHTML = `<button class="btn ghost sm" data-action="profile">${t('profile')}</button>${account.server ? `<button class="btn sm" data-action="toAuth">${t('signIn')}</button>` : ''}`;
+    const study = document.getElementById('studyNav');
+    study.hidden = view.screen === 'auth' || view.screen === 'loading';
+    study.textContent = t('study');
     document.getElementById('syncState').hidden = view.screen === 'auth' || view.screen === 'loading';
     setSync(sync.state);
     document.getElementById('foot').textContent = t('foot');
@@ -818,6 +825,16 @@
     else if (view.screen === 'forge') forge();
     else if (view.screen === 'results') results();
     else if (view.screen === 'profile') profile();
+    else if (view.screen === 'study') DBF.study.render(app, {
+      lang,
+      get done() { return store.lessons || []; },
+      markDone: (id) => {
+        if ((store.lessons || []).includes(id)) return;
+        store.lessons = (store.lessons || []).concat(id);
+        save();
+      },
+      openErd
+    });
     else if (view.screen === 'admin') DBF.admin.render(app, { lang, api });
   }
 
@@ -850,6 +867,7 @@
     if (!['tab', 'erdZoom', 'erdToggle'].includes(act)) saveDraft();
     if (act === 'home') return go('home');
     if (act === 'profile') return go('profile');
+    if (act === 'study') { DBF.study.home(); return go('study'); }
     if (act === 'admin') return go('admin');
     if (act === 'authMode') return go('auth', { mode: el.dataset.mode });
     if (act === 'toAuth') return go('auth', { mode: 'login' });

@@ -41,13 +41,17 @@ Typed drafts stay on the device until the next upload. The admin dashboard can t
 
 An **Admin** button then appears in the top bar: analytics, every account's progress, and a preview of all questions.
 Listed admin names cannot be signed up again. Admins are left out of the analytics. Scores are graded in each user's browser,
-so treat them as practice data, not as proof of exam results.
+so treat them as practice data, not as proof of marks.
 
 ## Playing
 - **Ctrl+Enter**: strike (grade). **Ctrl+Shift+Enter**: test run without grading.
 - Each hint costs 5 points. After you open the model answer, retries no longer change that question's score.
-- A stage score of 70+ unlocks the next stage. No question uses HAVING (not in the exam); the lab practice questions are in stages 3 and 4.
+- A stage score of 70+ unlocks the next stage. No question uses HAVING; the lab practice questions are in stages 3 and 4.
 - The profile page shows stage bests, run history, topic mastery and recent answers.
+
+## Study material
+The **Study** button opens 13 topics: the 7 main query types plus LIKE, IN, JOIN, text functions, date and number functions, and GROUP BY.
+Each has an explanation, syntax, examples from easy to hard with their real results, and one exercise. Content is in `js/lessons.js`.
 
 ## Scoring (per question)
 | Part | Points |
