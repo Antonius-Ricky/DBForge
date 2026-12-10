@@ -59,6 +59,7 @@
     reset: ['Reset progress', 'Reset progres'], resetAsk: ['Delete all progress and ranks?', 'Hapus semua progres dan rank?'],
     foot: ['Graded in your browser: SQLite set up to behave like the older MariaDB used in the lab. Rare syntax may behave differently from real MariaDB.',
       'Dinilai di browser: SQLite yang dibuat berperilaku seperti MariaDB versi lama di lab. Sintaks yang jarang dipakai bisa berbeda dari MariaDB asli.'],
+    erdHint: ['click to enlarge', 'klik untuk memperbesar'], hide: ['Hide', 'Sembunyikan'], show: ['Show', 'Tampilkan'], close: ['Close', 'Tutup'],
     // account
     signIn: ['Sign in', 'Masuk'], signUp: ['Create account', 'Buat akun'], username: ['Username', 'Username'], password: ['Password', 'Kata sandi'],
     displayName: ['Display name', 'Nama tampilan'], guest: ['Continue as guest', 'Lanjut sebagai tamu'],
@@ -272,6 +273,27 @@
       ${grid({ columns: tb.columns.map((c) => c[0]), rows: tb.rows })}</div>`;
   }
 
+  const KEY_ERD = 'dbforge.erd';
+  function erdPanel(q) {
+    const open = localStorage.getItem(KEY_ERD) !== 'hidden';
+    return `<div class="erd-panel">
+      <div class="erd-bar"><b>ERD</b><span class="muted small">${open ? t('erdHint') : ''}</span>
+        <button class="btn sm ghost" data-action="erdToggle" aria-expanded="${open}">${open ? t('hide') : t('show')}</button></div>
+      ${open ? `<button class="erd-zoom" data-action="erdZoom" aria-label="${t('erdHint')}">${DBF.erd(q.tables)}</button>` : ''}
+    </div>`;
+  }
+  function openErd(used) {
+    const el = document.createElement('div');
+    el.className = 'erd-modal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'ERD');
+    el.innerHTML = `<div class="panel erd-modal-box">${DBF.erd(used)}<button class="btn">${t('close')}</button></div>`;
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('button')) el.remove(); });
+    document.body.appendChild(el);
+    el.querySelector('button').focus();
+  }
+  const closeErd = () => document.querySelectorAll('.erd-modal').forEach((el) => el.remove());
+
   /* ---------- auth screen ---------- */
   function auth() {
     const mode = view.mode || 'login';
@@ -423,6 +445,7 @@
           <div class="task-text">${esc(L(q.task))}</div>
           <div class="keys">(${q.keys.map(esc).join(', ')})</div>
           <div class="muted small">${t('freshData')}</div>
+          ${erdPanel(q)}
           ${tablePanel(q)}
         </div>
         <div class="workbench" id="bench">
@@ -774,7 +797,7 @@
     }
     const act = el.dataset.action;
     if (!act) return;
-    if (act !== 'tab') saveDraft();
+    if (!['tab', 'erdZoom', 'erdToggle'].includes(act)) saveDraft();
     if (act === 'home') return go('home');
     if (act === 'profile') return go('profile');
     if (act === 'authMode') return go('auth', { mode: el.dataset.mode });
@@ -800,7 +823,15 @@
       return go('forge', { stage: idx });
     }
     if (view.screen !== 'forge') return;
-    const { st, r, a } = current();
+    const { st, r, q, a } = current();
+    if (act === 'erdZoom') return openErd(q.tables);
+    if (act === 'erdToggle') {
+      localStorage.setItem(KEY_ERD, localStorage.getItem(KEY_ERD) === 'hidden' ? 'shown' : 'hidden');
+      const keep = document.getElementById('sql').value;
+      forge();
+      document.getElementById('sql').value = keep;
+      return syncHighlight();
+    }
     if (act === 'tab') {
       view.tab = el.dataset.tab;
       const keep = document.getElementById('sql').value;
@@ -851,6 +882,8 @@
   });
   document.addEventListener('scroll', (e) => { if (e.target.id === 'sql') document.getElementById('hl').scrollTop = e.target.scrollTop; }, true);
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return closeErd();
+    if (document.querySelector('.erd-modal')) return;
     const ta = e.target.id === 'sql' ? e.target : null;
     if (view.screen !== 'forge') return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {

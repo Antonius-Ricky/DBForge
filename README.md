@@ -31,7 +31,7 @@ If you only have a public Blob store, set `BLOB_ACCESS=public`. File names still
 ## Playing
 - **Ctrl+Enter**: strike (grade). **Ctrl+Shift+Enter**: test run without grading.
 - Each hint costs 5 points. After you open the model answer, retries no longer change that question's score.
-- A stage score of 70+ unlocks the next stage. HAVING starts at stage 3; the lab practice questions are in stages 3 and 4.
+- A stage score of 70+ unlocks the next stage. No question uses HAVING (not in the exam); the lab practice questions are in stages 3 and 4.
 - The profile page shows stage bests, run history, topic mastery and recent answers.
 
 ## Scoring (per question)

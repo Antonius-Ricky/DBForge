@@ -381,3 +381,25 @@ input:focus { border-color: color-mix(in srgb, var(--ember) 60%, var(--line)); b
 }
 
 [hidden] { display: none !important; }
+
+/* ---------- ERD ---------- */
+.erd-panel { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+.erd-bar { display: flex; align-items: center; gap: 10px; }
+.erd-bar b { font-family: var(--display); letter-spacing: .06em; }
+.erd-bar .btn { margin-left: auto; }
+.erd-zoom { display: block; width: 100%; padding: 8px; background: #0d0b0a; border: 1px solid var(--line); border-radius: 10px; cursor: zoom-in; }
+.erd-zoom:hover { border-color: #4a4038; }
+.erd { display: block; width: 100%; height: auto; }
+.erd-box { fill: var(--panel-2); stroke: #4a4038; stroke-width: 1.5; }
+.erd-table.used .erd-box { stroke: var(--ember); stroke-width: 2.5; }
+.erd-rule { stroke: #4a4038; }
+.erd-name { fill: var(--ember-2); font: 700 15px var(--display); }
+.erd-col { fill: var(--text); font: 13px var(--mono); }
+.erd-col.pk { font-weight: 700; }
+.erd-col.fk { font-style: italic; }
+.erd-type { fill: var(--muted); font: 11.5px var(--mono); }
+.erd-key { fill: var(--ember); font: 700 10px var(--display); }
+.erd-link { fill: none; stroke: var(--muted); stroke-width: 1.8; }
+.erd-dot { fill: var(--bg); stroke: var(--muted); stroke-width: 1.8; }
+.erd-modal { position: fixed; inset: 0; z-index: 70; background: rgba(8, 7, 6, .85); display: grid; place-items: center; padding: 20px; overflow: auto; animation: fadeIn .2s ease both; }
+.erd-modal-box { width: min(1100px, 100%, 150vh); min-width: min(640px, 100%); padding: 18px; display: grid; gap: 12px; justify-items: end; }

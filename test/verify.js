@@ -1,5 +1,5 @@
 // Checks every question: reference scores 100, typical mistakes score less,
-// results are not empty, each stage has the right topic mix, HAVING starts mid-way.
+// results are not empty, each stage has the right topic mix, no question uses HAVING.
 // Run: node test/verify.js
 const path = require('path');
 const root = path.join(__dirname, '..');
@@ -50,7 +50,7 @@ engine.init(initSqlJs).then(() => {
     st.questions.forEach((q) => (counts[q.topic] = (counts[q.topic] || 0) + 1));
     if (st.questions.length !== 20) fail(st.key, `has ${st.questions.length} questions`);
     for (const t in MIX) if (counts[t] !== MIX[t]) fail(st.key, `topic ${t}: ${counts[t] || 0} instead of ${MIX[t]}`);
-    if (si < 2 && st.questions.some((q) => /HAVING/i.test(q.sql))) fail(st.key, 'HAVING should start from stage 3');
+    if (st.questions.some((q) => /HAVING/i.test(JSON.stringify(q)))) fail(st.key, 'HAVING is not in the exam');
 
     st.questions.forEach((q, qi) => {
       const where = `${st.key} #${qi + 1} (${q.topic})`;
@@ -108,7 +108,6 @@ engine.init(initSqlJs).then(() => {
     [4, 17, 'UPDATE MsWallet mw JOIN TransactionDetail td ON mw.WalletID = td.WalletID SET mw.WalletPrice = mw.WalletPrice + 500 WHERE td.Quantity = 5;'],
     [4, 19, "DELETE th FROM TransactionHeader th JOIN MsCustomer mc ON th.CustomerID = mc.CustomerID WHERE mc.CustomerAddress LIKE '%point%';"],
     [5, 3, 'SELECT CustomerName, (SELECT COUNT(*) FROM TransactionHeader th WHERE th.CustomerID = mc.CustomerID) AS `Total Transaction` FROM MsCustomer mc LEFT JOIN TransactionHeader x ON 1 = 0'],
-    [5, 7, "(SELECT td.TransactionID, SUM(Quantity * WalletPrice) AS `Total Price`, 'Highest' AS Note FROM TransactionDetail td JOIN MsWallet mw ON td.WalletID = mw.WalletID GROUP BY td.TransactionID ORDER BY `Total Price` DESC LIMIT 1) UNION (SELECT td.TransactionID, SUM(Quantity * WalletPrice), 'Lowest' FROM TransactionDetail td JOIN MsWallet mw ON td.WalletID = mw.WalletID GROUP BY td.TransactionID ORDER BY 2 ASC LIMIT 1)"],
     [5, 11, "ALTER TABLE TransactionHeader ADD PaymentType VARCHAR(20); ALTER TABLE TransactionHeader ADD CONSTRAINT CheckPaymentType CHECK (PaymentType = 'Cash' OR PaymentType = 'Debit' OR PaymentType = 'Credit');"],
     [5, 12, 'ALTER TABLE MsCustomer ADD FavoriteWalletID CHAR(5); ALTER TABLE MsCustomer ADD CONSTRAINT FK_Customer_Wallet FOREIGN KEY (FavoriteWalletID) REFERENCES MsWallet(WalletID) ON UPDATE CASCADE ON DELETE CASCADE;'],
     [5, 17, "UPDATE MsWallet SET WalletPrice = IF(WalletColor = 'Black', WalletPrice * 1.2, WalletPrice * 1.1) WHERE WalletColor IN ('Black', 'Brown')"],

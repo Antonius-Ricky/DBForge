@@ -19,17 +19,22 @@ WHERE WalletColor IN ('Black', 'Brown', 'Navy');`,
         'Jika >= 150000 dicek lebih dulu, dompet mahal akan berlabel Medium. IF() bisa ditumpuk juga, tetapi CASE lebih mudah dibaca.']
     },
     {
-      topic: 'select', tables: ['MsCustomer', 'TransactionHeader'], keys: ['DATE_FORMAT', 'MAX', 'COUNT', 'JOIN', 'GROUP BY', 'HAVING'],
-      task: ["Display CustomerName, Last Transaction (obtained from the latest TransactionDate in 'dd/mm/yyyy' format), and Total Transaction (obtained from the number of transactions) for every customer whose latest transaction was made after '2025-04-01'.",
-        "Tampilkan CustomerName, Last Transaction (didapat dari TransactionDate terbaru dengan format 'dd/mm/yyyy'), dan Total Transaction (didapat dari jumlah transaksi) untuk setiap customer yang transaksi terakhirnya dibuat setelah '2025-04-01'."],
-      sql: `SELECT CustomerName, DATE_FORMAT(MAX(TransactionDate), '%d/%m/%Y') AS \`Last Transaction\`, COUNT(TransactionID) AS \`Total Transaction\`
-FROM MsCustomer mc
-JOIN TransactionHeader th ON mc.CustomerID = th.CustomerID
-GROUP BY mc.CustomerID, CustomerName
-HAVING MAX(TransactionDate) > '2025-04-01';`,
-      hints: [["DATE_FORMAT(MAX(TransactionDate), '%d/%m/%Y')", "DATE_FORMAT(MAX(TransactionDate), '%d/%m/%Y')"], ["The condition is on the latest date of each group: HAVING MAX(TransactionDate) > '2025-04-01'", "Kondisinya pada tanggal terbaru tiap grup: HAVING MAX(TransactionDate) > '2025-04-01'"]],
-      explain: ["Compare the real date in HAVING, not the formatted text: '07/07/2025' > '2025-04-01' compares as text and is wrong.",
-        "Bandingkan tanggal aslinya di HAVING, bukan teks yang sudah diformat: '07/07/2025' > '2025-04-01' dibandingkan sebagai teks dan salah."]
+      topic: 'select', tables: ['TransactionHeader', 'MsCustomer', 'MsStaff'], keys: ['REPLACE', 'UPPER', 'SUBSTRING', 'LOCATE', 'DATE_FORMAT', 'JOIN', 'LIKE'],
+      task: ['Display Transaction Code (obtained from replacing \'TR\' in TransactionID with \'Trans \'), Last Name (obtained from the last name of CustomerName in uppercase format), and Date (obtained from TransactionDate in \'Day, dd Month yyyy\' format) for every transaction made by a female customer and handled by a staff whose StaffName contains \'an\'.',
+        'Tampilkan Transaction Code (didapat dari mengganti \'TR\' pada TransactionID dengan \'Trans \'), Last Name (didapat dari nama belakang CustomerName dalam huruf besar), dan Date (didapat dari TransactionDate dengan format \'Day, dd Month yyyy\') untuk setiap transaksi yang dibuat customer perempuan dan ditangani staff yang StaffName-nya mengandung \'an\'.'],
+      sql: `SELECT REPLACE(TransactionID, 'TR', 'Trans ') AS \`Transaction Code\`,
+  UPPER(SUBSTRING(CustomerName, LOCATE(' ', CustomerName) + 1)) AS \`Last Name\`,
+  DATE_FORMAT(TransactionDate, '%W, %d %M %Y') AS Date
+FROM TransactionHeader th
+JOIN MsCustomer mc ON th.CustomerID = mc.CustomerID
+JOIN MsStaff ms ON th.StaffID = ms.StaffID
+WHERE CustomerGender = 'Female' AND StaffName LIKE '%an%';`,
+      hints: [['Last name: everything after the space: SUBSTRING(name, LOCATE(\' \', name) + 1)',
+        'Nama belakang: semua setelah spasi: SUBSTRING(nama, LOCATE(\' \', nama) + 1)'],
+        ['DATE_FORMAT(TransactionDate, \'%W, %d %M %Y\')',
+        'DATE_FORMAT(TransactionDate, \'%W, %d %M %Y\')']],
+      explain: ['Functions can be nested: LOCATE finds the space, SUBSTRING cuts, UPPER capitalises.',
+        'Fungsi bisa ditumpuk: LOCATE mencari spasi, SUBSTRING memotong, UPPER membuat huruf besar.']
     },
     {
       topic: 'select', tables: ['MsCustomer', 'TransactionHeader'], keys: ['LEFT JOIN', 'COUNT', 'GROUP BY'],
@@ -71,9 +76,9 @@ WHERE WalletPrice <= (SELECT AVG(WalletPrice) FROM MsWallet);`,
       explain: ['Both rows have Total 6, but they are not duplicates because Status differs.', 'Kedua baris punya Total 6, tetapi bukan duplikat karena Status-nya berbeda.']
     },
     {
-      topic: 'union', tables: ['MsCustomer', 'MsStaff', 'TransactionHeader', 'TransactionDetail', 'MsWallet'], keys: ['RIGHT', 'UPPER', 'IN', 'HAVING', 'UNION', 'ORDER BY'], ordered: true,
-      task: ['Display Code (obtained from the last 3 characters of CustomerID) and Name (obtained from CustomerName in uppercase) for every customer whose total spending is more than 1500000. Then, combine it with Code (obtained from the last 3 characters of StaffID) and Name (obtained from StaffName in uppercase) for every staff who has sold a wallet whose WalletPrice is at least 480000. Then, sort it based on Name alphabetically.',
-        'Tampilkan Code (didapat dari 3 karakter terakhir CustomerID) dan Name (didapat dari CustomerName dalam huruf besar) untuk setiap customer yang total belanjanya lebih dari 1500000. Lalu, gabungkan dengan Code (didapat dari 3 karakter terakhir StaffID) dan Name (didapat dari StaffName dalam huruf besar) untuk setiap staff yang pernah menjual dompet dengan WalletPrice minimal 480000. Lalu, urutkan berdasarkan Name sesuai abjad.'],
+      topic: 'union', tables: ['MsCustomer', 'MsStaff', 'TransactionHeader', 'TransactionDetail', 'MsWallet'], keys: ['RIGHT', 'UPPER', 'IN', 'JOIN', 'UNION', 'ORDER BY'], ordered: true,
+      task: ['Display Code (obtained from the last 3 characters of CustomerID) and Name (obtained from CustomerName in uppercase format) for every customer who has bought a wallet whose WalletPrice is at least 480000. Then, combine it with Code (obtained from the last 3 characters of StaffID) and Name (obtained from StaffName in uppercase format) for every staff who has sold a wallet whose WalletColor is \'Brown\'. Then, sort it based on Name alphabetically.',
+        'Tampilkan Code (didapat dari 3 karakter terakhir CustomerID) dan Name (didapat dari CustomerName dalam huruf besar) untuk setiap customer yang pernah membeli dompet dengan WalletPrice minimal 480000. Lalu, gabungkan dengan Code (didapat dari 3 karakter terakhir StaffID) dan Name (didapat dari StaffName dalam huruf besar) untuk setiap staff yang pernah menjual dompet dengan WalletColor \'Brown\'. Lalu, urutkan berdasarkan Name sesuai abjad.'],
       sql: `SELECT RIGHT(CustomerID, 3) AS Code, UPPER(CustomerName) AS Name
 FROM MsCustomer
 WHERE CustomerID IN (
@@ -81,8 +86,7 @@ WHERE CustomerID IN (
   FROM TransactionHeader th
   JOIN TransactionDetail td ON th.TransactionID = td.TransactionID
   JOIN MsWallet mw ON td.WalletID = mw.WalletID
-  GROUP BY th.CustomerID
-  HAVING SUM(Quantity * WalletPrice) > 1500000
+  WHERE WalletPrice >= 480000
 )
 UNION
 SELECT RIGHT(StaffID, 3), UPPER(StaffName)
@@ -92,40 +96,35 @@ WHERE StaffID IN (
   FROM TransactionHeader th
   JOIN TransactionDetail td ON th.TransactionID = td.TransactionID
   JOIN MsWallet mw ON td.WalletID = mw.WalletID
-  WHERE WalletPrice >= 480000
+  WHERE WalletColor = 'Brown'
 )
 ORDER BY Name;`,
-      hints: [['Both halves use IN with a subquery that joins TransactionHeader, TransactionDetail and MsWallet.', 'Kedua bagian memakai IN dengan subquery yang men-JOIN TransactionHeader, TransactionDetail, dan MsWallet.'],
-        ['A single ORDER BY Name at the very end sorts the whole union.', 'Satu ORDER BY Name di paling akhir mengurutkan seluruh hasil union.']],
-      explain: ['Only the last SELECT of a UNION may have ORDER BY, and it may use the alias from the first SELECT.', 'Hanya SELECT terakhir dalam UNION yang boleh punya ORDER BY, dan boleh memakai alias dari SELECT pertama.']
+      hints: [['Both halves use IN with a subquery that joins TransactionHeader, TransactionDetail and MsWallet.',
+        'Kedua bagian memakai IN dengan subquery yang men-JOIN TransactionHeader, TransactionDetail, dan MsWallet.'],
+        ['A single ORDER BY Name at the very end sorts the whole union.',
+        'Satu ORDER BY Name di paling akhir mengurutkan seluruh hasil union.']],
+      explain: ['Only the last SELECT of a UNION may have ORDER BY, and it may use the alias from the first SELECT.',
+        'Hanya SELECT terakhir dalam UNION yang boleh punya ORDER BY, dan boleh memakai alias dari SELECT pertama.']
     },
     {
-      topic: 'union', tables: ['TransactionDetail', 'MsWallet'], keys: ['SUM', 'MAX', 'MIN', 'GROUP BY', 'HAVING', 'UNION'],
-      task: ["Display TransactionID, Total Price (obtained from the sum of Quantity multiplied by WalletPrice), and Note (obtained from the text 'Highest') for the transaction with the highest Total Price. Then, combine it with TransactionID, Total Price, and Note (obtained from the text 'Lowest') for the transaction with the lowest Total Price.",
-        "Tampilkan TransactionID, Total Price (didapat dari jumlah Quantity dikali WalletPrice), dan Note (didapat dari teks 'Highest') untuk transaksi dengan Total Price tertinggi. Lalu, gabungkan dengan TransactionID, Total Price, dan Note (didapat dari teks 'Lowest') untuk transaksi dengan Total Price terendah."],
-      sql: `SELECT TransactionID, SUM(Quantity * WalletPrice) AS \`Total Price\`, 'Highest' AS Note
+      topic: 'union', tables: ['TransactionDetail', 'MsWallet'], keys: ['CONCAT', 'JOIN', 'UNION'],
+      task: ['Display TransactionID, Total Price (obtained from the text \'Rp. \' followed by Quantity multiplied by WalletPrice), and Note (obtained from the text \'Big Value\') for every transaction detail whose Quantity multiplied by WalletPrice is at least 900000. Then, combine it with TransactionID, Total Price, and Note (obtained from the text \'Bulk\') for every transaction detail whose Quantity is at least 5.',
+        'Tampilkan TransactionID, Total Price (didapat dari teks \'Rp. \' diikuti Quantity dikali WalletPrice), dan Note (didapat dari teks \'Big Value\') untuk setiap detail transaksi yang Quantity dikali WalletPrice-nya minimal 900000. Lalu, gabungkan dengan TransactionID, Total Price, dan Note (didapat dari teks \'Bulk\') untuk setiap detail transaksi yang Quantity-nya minimal 5.'],
+      sql: `SELECT TransactionID, CONCAT('Rp. ', Quantity * WalletPrice) AS \`Total Price\`, 'Big Value' AS Note
 FROM TransactionDetail td
 JOIN MsWallet mw ON td.WalletID = mw.WalletID
-GROUP BY TransactionID
-HAVING SUM(Quantity * WalletPrice) = (
-  SELECT MAX(x.Total) FROM (
-    SELECT SUM(Quantity * WalletPrice) AS Total
-    FROM TransactionDetail td2 JOIN MsWallet mw2 ON td2.WalletID = mw2.WalletID
-    GROUP BY td2.TransactionID) AS x)
+WHERE Quantity * WalletPrice >= 900000
 UNION
-SELECT TransactionID, SUM(Quantity * WalletPrice), 'Lowest'
+SELECT TransactionID, CONCAT('Rp. ', Quantity * WalletPrice), 'Bulk'
 FROM TransactionDetail td
 JOIN MsWallet mw ON td.WalletID = mw.WalletID
-GROUP BY TransactionID
-HAVING SUM(Quantity * WalletPrice) = (
-  SELECT MIN(x.Total) FROM (
-    SELECT SUM(Quantity * WalletPrice) AS Total
-    FROM TransactionDetail td2 JOIN MsWallet mw2 ON td2.WalletID = mw2.WalletID
-    GROUP BY td2.TransactionID) AS x);`,
-      hints: [['Build the per-transaction totals as an alias subquery, then take MAX or MIN of it.', 'Buat total per transaksi sebagai alias subquery, lalu ambil MAX atau MIN-nya.'],
-        ['HAVING SUM(Quantity * WalletPrice) = (SELECT MAX(x.Total) FROM (...) AS x)', 'HAVING SUM(Quantity * WalletPrice) = (SELECT MAX(x.Total) FROM (...) AS x)']],
-      explain: ['(SELECT ... ORDER BY ... LIMIT 1) UNION (SELECT ... LIMIT 1) is another valid MariaDB answer, as long as each part is in brackets.',
-        '(SELECT ... ORDER BY ... LIMIT 1) UNION (SELECT ... LIMIT 1) juga jawaban MariaDB yang benar, asal setiap bagian diberi kurung.']
+WHERE Quantity >= 5;`,
+      hints: [['The multiplication works per row, so it can go straight into WHERE.',
+        'Perkalian dihitung per baris, jadi bisa langsung ditulis di WHERE.'],
+        ['CONCAT(\'Rp. \', Quantity * WalletPrice)',
+        'CONCAT(\'Rp. \', Quantity * WalletPrice)']],
+      explain: ['No grouping is needed because each detail row is checked on its own.',
+        'Tidak perlu pengelompokan karena setiap baris detail diperiksa sendiri.']
     },
     {
       topic: 'union', tables: ['MsCustomer', 'MsStaff'], keys: ['COUNT', 'GROUP BY', 'UNION'],
@@ -211,16 +210,19 @@ FROM MsCustomer;`,
       explain: ["An alias only exists after SELECT finishes, so other columns of the same SELECT cannot refer to it.", 'Alias baru ada setelah SELECT selesai, jadi kolom lain di SELECT yang sama tidak bisa memakainya.']
     },
     {
-      topic: 'view', tables: ['MsStaff', 'TransactionHeader'], keys: ['CREATE VIEW', 'CASE', 'IN', 'GROUP BY', 'HAVING'],
-      task: ["Create a view named 'ViewStaffLevel' to display StaffName and Level (obtained from 'Senior Seller' if the staff has handled at least 2 transactions, otherwise 'Junior Seller') for every staff.",
-        "Buat view bernama 'ViewStaffLevel' untuk menampilkan StaffName dan Level (didapat dari 'Senior Seller' jika staff sudah menangani minimal 2 transaksi, selain itu 'Junior Seller') untuk setiap staff."],
-      sql: `CREATE VIEW ViewStaffLevel AS
-SELECT StaffName,
-  CASE WHEN StaffID IN (SELECT StaffID FROM TransactionHeader GROUP BY StaffID HAVING COUNT(TransactionID) >= 2)
-       THEN 'Senior Seller' ELSE 'Junior Seller' END AS Level
-FROM MsStaff;`,
-      hints: [['A CASE condition can contain IN (subquery).', 'Kondisi CASE boleh berisi IN (subquery).'], ['CASE WHEN StaffID IN (SELECT StaffID FROM TransactionHeader GROUP BY StaffID HAVING COUNT(TransactionID) >= 2) THEN ...', 'CASE WHEN StaffID IN (SELECT StaffID FROM TransactionHeader GROUP BY StaffID HAVING COUNT(TransactionID) >= 2) THEN ...']],
-      explain: ['A LEFT JOIN + GROUP BY with CASE WHEN COUNT(TransactionID) >= 2 gives the same result.', 'LEFT JOIN + GROUP BY dengan CASE WHEN COUNT(TransactionID) >= 2 memberi hasil yang sama.']
+      topic: 'view', tables: ['MsCustomer', 'TransactionHeader'], keys: ['CREATE VIEW', 'CONCAT', 'LEFT', 'RIGHT', 'CHAR_LENGTH', 'IN'],
+      task: ['Create a view named \'ViewCustomerCode\' to display Code (obtained from the first character of CustomerName followed by the last 3 characters of CustomerID), CustomerName, and Name Length (obtained from the number of characters in CustomerName) for every customer who has made a transaction.',
+        'Buat view bernama \'ViewCustomerCode\' untuk menampilkan Code (didapat dari karakter pertama CustomerName diikuti 3 karakter terakhir CustomerID), CustomerName, dan Name Length (didapat dari jumlah karakter CustomerName) untuk setiap customer yang pernah bertransaksi.'],
+      sql: `CREATE VIEW ViewCustomerCode AS
+SELECT CONCAT(LEFT(CustomerName, 1), RIGHT(CustomerID, 3)) AS Code, CustomerName, CHAR_LENGTH(CustomerName) AS \`Name Length\`
+FROM MsCustomer
+WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader);`,
+      hints: [['CONCAT(LEFT(...), RIGHT(...)) builds the code.',
+        'CONCAT(LEFT(...), RIGHT(...)) menyusun kodenya.'],
+        ['WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader)',
+        'WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader)']],
+      explain: ['CHAR_LENGTH counts characters, including the space.',
+        'CHAR_LENGTH menghitung karakter, termasuk spasi.']
     },
     {
       topic: 'view', tables: ['MsCustomer', 'TransactionHeader', 'TransactionDetail', 'MsWallet'], keys: ['CREATE VIEW', 'SUM', 'CASE', 'JOIN', 'GROUP BY'],

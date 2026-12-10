@@ -17,20 +17,19 @@ WHERE WalletPrice > (SELECT AVG(WalletPrice) FROM MsWallet);`,
       explain: ['The subquery runs first and returns one number (about 249583). WA001 at 250000 is just above it.', 'Subquery dijalankan dulu dan menghasilkan satu angka (sekitar 249583). WA001 seharga 250000 sedikit di atasnya.']
     },
     {
-      topic: 'select', tables: ['MsCustomer', 'TransactionHeader'], keys: ['COUNT', 'MAX', 'JOIN', 'GROUP BY', 'HAVING'],
-      task: ['Display CustomerName and Total Transaction (obtained from the number of transactions) for the customer who has made the most transactions.',
-        'Tampilkan CustomerName dan Total Transaction (didapat dari jumlah transaksi) untuk customer yang paling banyak melakukan transaksi.'],
-      sql: `SELECT CustomerName, COUNT(TransactionID) AS \`Total Transaction\`
-FROM MsCustomer mc
-JOIN TransactionHeader th ON mc.CustomerID = th.CustomerID
-GROUP BY mc.CustomerID, CustomerName
-HAVING COUNT(TransactionID) = (
-  SELECT MAX(x.Total)
-  FROM (SELECT COUNT(TransactionID) AS Total FROM TransactionHeader GROUP BY CustomerID) AS x
-);`,
-      hints: [['First count per customer in an alias subquery (a derived table), then take MAX of it.', 'Hitung dulu per customer di alias subquery (tabel turunan), lalu ambil MAX-nya.'],
-        ['HAVING COUNT(TransactionID) = (SELECT MAX(x.Total) FROM (SELECT COUNT(TransactionID) AS Total FROM TransactionHeader GROUP BY CustomerID) AS x)', 'HAVING COUNT(TransactionID) = (SELECT MAX(x.Total) FROM (SELECT COUNT(TransactionID) AS Total FROM TransactionHeader GROUP BY CustomerID) AS x)']],
-      explain: ['MAX(COUNT(...)) is not allowed directly. Every derived table in MariaDB needs an alias (AS x).', 'MAX(COUNT(...)) tidak boleh langsung. Setiap tabel turunan di MariaDB butuh alias (AS x).']
+      topic: 'select', tables: ['TransactionHeader', 'MsStaff'], keys: ['JOIN', 'CEILING', 'DATEDIFF'],
+      task: ['Display TransactionID, StaffName, and Staff Age (obtained from the number of days between StaffDOB and TransactionDate divided by 365, rounded up) for every transaction handled by a female staff.',
+        'Tampilkan TransactionID, StaffName, dan Staff Age (didapat dari jumlah hari antara StaffDOB dan TransactionDate dibagi 365, dibulatkan ke atas) untuk setiap transaksi yang ditangani staff perempuan.'],
+      sql: `SELECT TransactionID, StaffName, CEILING(DATEDIFF(TransactionDate, StaffDOB) / 365) AS \`Staff Age\`
+FROM TransactionHeader th
+JOIN MsStaff ms ON th.StaffID = ms.StaffID
+WHERE StaffGender = 'Female';`,
+      hints: [['DATEDIFF(later, earlier) gives the number of days.',
+        'DATEDIFF(tanggal_akhir, tanggal_awal) menghasilkan jumlah hari.'],
+        ['CEILING(DATEDIFF(TransactionDate, StaffDOB) / 365)',
+        'CEILING(DATEDIFF(TransactionDate, StaffDOB) / 365)']],
+      explain: ['Swapping the two dates in DATEDIFF gives a negative number.',
+        'Menukar dua tanggal di DATEDIFF menghasilkan angka negatif.']
     },
     {
       topic: 'select', tables: ['MsWallet', 'TransactionDetail', 'TransactionHeader', 'MsCustomer'], keys: ['IN', 'JOIN'],
@@ -50,44 +49,40 @@ WHERE WalletID IN (
       explain: ['IN lists each wallet once. A plain JOIN would repeat WA008, bought three times, unless you add DISTINCT.', 'IN menampilkan setiap dompet sekali. JOIN biasa akan mengulang WA008 yang dibeli tiga kali, kecuali memakai DISTINCT.']
     },
     {
-      topic: 'select', tables: ['TransactionDetail', 'MsWallet'], keys: ['SUM', 'AVG', 'JOIN', 'GROUP BY', 'HAVING'],
-      task: ['Display TransactionID, Total Item (obtained from the sum of Quantity), and Total Price (obtained from the sum of Quantity multiplied by WalletPrice) for every transaction whose Total Price is more than the average Total Price of all transactions.',
-        'Tampilkan TransactionID, Total Item (didapat dari jumlah Quantity), dan Total Price (didapat dari jumlah Quantity dikali WalletPrice) untuk setiap transaksi yang Total Price-nya lebih dari rata-rata Total Price semua transaksi.'],
-      sql: `SELECT TransactionID, SUM(Quantity) AS \`Total Item\`, SUM(Quantity * WalletPrice) AS \`Total Price\`
+      topic: 'select', tables: ['TransactionDetail', 'MsWallet'], keys: ['JOIN', 'AVG'],
+      task: ['Display TransactionID, WalletColor, and WalletPrice for every transaction detail whose WalletPrice is more than the average WalletPrice of all wallets. (Use an alias subquery.)',
+        'Tampilkan TransactionID, WalletColor, dan WalletPrice untuk setiap detail transaksi yang WalletPrice-nya lebih dari rata-rata WalletPrice semua dompet. (Gunakan alias subquery.)'],
+      sql: `SELECT TransactionID, WalletColor, WalletPrice
 FROM TransactionDetail td
-JOIN MsWallet mw ON td.WalletID = mw.WalletID
-GROUP BY TransactionID
-HAVING SUM(Quantity * WalletPrice) > (
-  SELECT AVG(x.Total)
-  FROM (
-    SELECT SUM(Quantity * WalletPrice) AS Total
-    FROM TransactionDetail td2
-    JOIN MsWallet mw2 ON td2.WalletID = mw2.WalletID
-    GROUP BY td2.TransactionID
-  ) AS x
-);`,
-      hints: [['The average of transaction totals needs an alias subquery: totals per transaction, then AVG.', 'Rata-rata total transaksi butuh alias subquery: total per transaksi, lalu AVG.'],
-        ['HAVING SUM(Quantity * WalletPrice) > (SELECT AVG(x.Total) FROM (SELECT SUM(...) AS Total ... GROUP BY ...) AS x)', 'HAVING SUM(Quantity * WalletPrice) > (SELECT AVG(x.Total) FROM (SELECT SUM(...) AS Total ... GROUP BY ...) AS x)']],
-      explain: ['AVG(SUM(...)) is not allowed, so the per-transaction totals are built first as table x. The average is 737500.',
-        'AVG(SUM(...)) tidak boleh, jadi total per transaksi dibuat dulu sebagai tabel x. Rata-ratanya 737500.']
+JOIN MsWallet mw ON td.WalletID = mw.WalletID,
+(SELECT AVG(WalletPrice) AS Average FROM MsWallet) AS x
+WHERE WalletPrice > x.Average;`,
+      hints: [['An alias subquery is a SELECT in FROM with a name: (SELECT ...) AS x',
+        'Alias subquery adalah SELECT di FROM yang diberi nama: (SELECT ...) AS x'],
+        ['FROM ... JOIN ..., (SELECT AVG(WalletPrice) AS Average FROM MsWallet) AS x WHERE WalletPrice > x.Average',
+        'FROM ... JOIN ..., (SELECT AVG(WalletPrice) AS Average FROM MsWallet) AS x WHERE WalletPrice > x.Average']],
+      explain: ['The alias subquery makes one row holding the average, which every detail row is compared with. WHERE WalletPrice > (SELECT AVG ...) gives the same rows.',
+        'Alias subquery membuat satu baris berisi rata-rata yang dibandingkan dengan setiap detail. WHERE WalletPrice > (SELECT AVG ...) menghasilkan baris yang sama.']
     },
     {
-      topic: 'union', tables: ['MsCustomer', 'MsStaff', 'TransactionHeader'], keys: ['COUNT', 'JOIN', 'GROUP BY', 'HAVING', 'UNION'],
-      task: ['Display Name (obtained from CustomerName) and Total (obtained from the number of transactions made) for every customer who has made at least 2 transactions. Then, combine it with Name (obtained from StaffName) and Total (obtained from the number of transactions handled) for every staff who has handled at least 2 transactions.',
-        'Tampilkan Name (didapat dari CustomerName) dan Total (didapat dari jumlah transaksi yang dibuat) untuk setiap customer yang sudah melakukan minimal 2 transaksi. Lalu, gabungkan dengan Name (didapat dari StaffName) dan Total (didapat dari jumlah transaksi yang ditangani) untuk setiap staff yang sudah menangani minimal 2 transaksi.'],
-      sql: `SELECT CustomerName AS Name, COUNT(TransactionID) AS Total
+      topic: 'union', tables: ['MsCustomer', 'MsStaff', 'TransactionHeader'], keys: ['CONCAT', 'DATE_FORMAT', 'JOIN', 'MONTH', 'UNION'],
+      task: ['Display Person (obtained from CustomerName followed by CustomerGender in brackets, e.g. \'Ayu Kartika (Female)\') and Birth Date (obtained from CustomerDOB in \'dd Month yyyy\' format) for every customer who made a transaction in March. Then, combine it with Person and Birth Date from MsStaff for every staff who handled a transaction in April.',
+        'Tampilkan Person (didapat dari CustomerName diikuti CustomerGender dalam kurung, contoh \'Ayu Kartika (Female)\') dan Birth Date (didapat dari CustomerDOB dengan format \'dd Month yyyy\') untuk setiap customer yang bertransaksi di bulan Maret. Lalu, gabungkan dengan Person dan Birth Date dari MsStaff untuk setiap staff yang menangani transaksi di bulan April.'],
+      sql: `SELECT CONCAT(CustomerName, ' (', CustomerGender, ')') AS Person, DATE_FORMAT(CustomerDOB, '%d %M %Y') AS \`Birth Date\`
 FROM MsCustomer mc
 JOIN TransactionHeader th ON mc.CustomerID = th.CustomerID
-GROUP BY mc.CustomerID, CustomerName
-HAVING COUNT(TransactionID) >= 2
+WHERE MONTH(TransactionDate) = 3
 UNION
-SELECT StaffName, COUNT(TransactionID)
+SELECT CONCAT(StaffName, ' (', StaffGender, ')'), DATE_FORMAT(StaffDOB, '%d %M %Y')
 FROM MsStaff ms
 JOIN TransactionHeader th ON ms.StaffID = th.StaffID
-GROUP BY ms.StaffID, StaffName
-HAVING COUNT(TransactionID) >= 2;`,
-      hints: [['Each half is a full grouped query with its own JOIN, GROUP BY and HAVING.', 'Setiap bagian adalah query lengkap dengan JOIN, GROUP BY, dan HAVING sendiri.'], ['... HAVING COUNT(TransactionID) >= 2 UNION SELECT StaffName, COUNT(TransactionID) ...', '... HAVING COUNT(TransactionID) >= 2 UNION SELECT StaffName, COUNT(TransactionID) ...']],
-      explain: ['GROUP BY and HAVING belong to their own SELECT; UNION joins the two finished results.', 'GROUP BY dan HAVING milik SELECT masing-masing; UNION menggabungkan dua hasil yang sudah jadi.']
+WHERE MONTH(TransactionDate) = 4;`,
+      hints: [['CONCAT(CustomerName, \' (\', CustomerGender, \')\')',
+        'CONCAT(CustomerName, \' (\', CustomerGender, \')\')'],
+        ['DATE_FORMAT(CustomerDOB, \'%d %M %Y\'), and MONTH(TransactionDate) = 3 for March.',
+        'DATE_FORMAT(CustomerDOB, \'%d %M %Y\'), dan MONTH(TransactionDate) = 3 untuk Maret.']],
+      explain: ['Each half joins its own person table to TransactionHeader.',
+        'Setiap bagian men-JOIN tabel orangnya sendiri ke TransactionHeader.']
     },
     {
       topic: 'union', tables: ['MsCustomer', 'MsStaff'], keys: ['LOWER', 'CONCAT', 'SUBSTRING_INDEX', 'UNION'],
@@ -105,19 +100,22 @@ WHERE StaffGender = 'Male';`,
       explain: ["LEFT(CustomerName, LOCATE(' ', CustomerName) - 1) also gives the first name.", "LEFT(CustomerName, LOCATE(' ', CustomerName) - 1) juga menghasilkan nama depan."]
     },
     {
-      topic: 'union', tables: ['TransactionHeader'], keys: ['MONTHNAME', 'COUNT', 'GROUP BY', 'HAVING', 'UNION'],
-      task: ["Display Month (obtained from the month name of TransactionDate) and Total Transaction (obtained from the number of transactions) for every month from January to June that has more than 1 transaction. Then, combine it with Month (obtained from the text 'All Year') and Total Transaction (obtained from the number of all transactions).",
-        "Tampilkan Month (didapat dari nama bulan TransactionDate) dan Total Transaction (didapat dari jumlah transaksi) untuk setiap bulan dari Januari sampai Juni yang memiliki lebih dari 1 transaksi. Lalu, gabungkan dengan Month (didapat dari teks 'All Year') dan Total Transaction (didapat dari jumlah semua transaksi)."],
-      sql: `SELECT MONTHNAME(TransactionDate) AS Month, COUNT(TransactionID) AS \`Total Transaction\`
-FROM TransactionHeader
-WHERE MONTH(TransactionDate) BETWEEN 1 AND 6
-GROUP BY MONTH(TransactionDate), MONTHNAME(TransactionDate)
-HAVING COUNT(TransactionID) > 1
+      topic: 'union', tables: ['MsWallet'], keys: ['UPPER', 'LOWER', 'UNION'],
+      task: ['Display Color (obtained from WalletColor in uppercase format) and Note (obtained from the text \'Expensive\') for every wallet whose WalletPrice is more than 300000. Then, combine it with Color (obtained from WalletColor in lowercase format) and Note (obtained from the text \'Cheap\') for every wallet whose WalletPrice is less than 100000.',
+        'Tampilkan Color (didapat dari WalletColor dalam huruf besar) dan Note (didapat dari teks \'Expensive\') untuk setiap dompet yang WalletPrice-nya lebih dari 300000. Lalu, gabungkan dengan Color (didapat dari WalletColor dalam huruf kecil) dan Note (didapat dari teks \'Cheap\') untuk setiap dompet yang WalletPrice-nya kurang dari 100000.'],
+      sql: `SELECT UPPER(WalletColor) AS Color, 'Expensive' AS Note
+FROM MsWallet
+WHERE WalletPrice > 300000
 UNION
-SELECT 'All Year', COUNT(TransactionID)
-FROM TransactionHeader;`,
-      hints: [["MONTHNAME(date) gives 'January', 'February', ...", "MONTHNAME(tanggal) menghasilkan 'January', 'February', ..."], ['Filter months with WHERE, groups with HAVING; the last row is a SELECT with a fixed text.', 'Saring bulan dengan WHERE, grup dengan HAVING; baris terakhir adalah SELECT dengan teks tetap.']],
-      explain: ['May has only 1 transaction, so it is left out. A SELECT with COUNT and no GROUP BY returns exactly one row.', 'Mei hanya punya 1 transaksi, jadi tidak ikut. SELECT dengan COUNT tanpa GROUP BY menghasilkan tepat satu baris.']
+SELECT LOWER(WalletColor), 'Cheap'
+FROM MsWallet
+WHERE WalletPrice < 100000;`,
+      hints: [['UPPER() makes capitals, LOWER() makes small letters.',
+        'UPPER() membuat huruf besar, LOWER() huruf kecil.'],
+        ['SELECT UPPER(WalletColor) AS Color, \'Expensive\' AS Note ... UNION SELECT LOWER(WalletColor), \'Cheap\' ...',
+        'SELECT UPPER(WalletColor) AS Color, \'Expensive\' AS Note ... UNION SELECT LOWER(WalletColor), \'Cheap\' ...']],
+      explain: ['Each half can use its own functions and its own fixed text.',
+        'Setiap bagian boleh memakai fungsi dan teks tetapnya sendiri.']
     },
     {
       topic: 'union', tables: ['MsWallet', 'TransactionDetail'], keys: ['NOT IN', 'MAX', 'MIN', 'UNION'],
@@ -216,18 +214,21 @@ GROUP BY ms.StaffID, StaffName;`,
       explain: ['Andi has 3 transactions but 5 detail rows; COUNT(*) would say 5.', 'Andi punya 3 transaksi tetapi 5 baris detail; COUNT(*) akan menghasilkan 5.']
     },
     {
-      topic: 'view', tables: ['TransactionHeader', 'TransactionDetail', 'MsWallet'], keys: ['CREATE VIEW', 'MONTH', 'SUM', 'JOIN', 'GROUP BY', 'HAVING'],
-      task: ["Create a view named 'ViewMonthlyIncome' to display Month (obtained from the month number of TransactionDate) and Income (obtained from the sum of Quantity multiplied by WalletPrice) for every month whose Income is more than 1500000.",
-        "Buat view bernama 'ViewMonthlyIncome' untuk menampilkan Month (didapat dari nomor bulan TransactionDate) dan Income (didapat dari jumlah Quantity dikali WalletPrice) untuk setiap bulan yang Income-nya lebih dari 1500000."],
-      sql: `CREATE VIEW ViewMonthlyIncome AS
-SELECT MONTH(TransactionDate) AS Month, SUM(Quantity * WalletPrice) AS Income
+      topic: 'view', tables: ['TransactionHeader', 'MsCustomer', 'MsStaff'], keys: ['CREATE VIEW', 'JOIN', 'DATE_FORMAT', 'MONTH', 'BETWEEN'],
+      task: ['Create a view named \'ViewQuarterTransaction\' to display TransactionID, CustomerName, StaffName, and Period (obtained from TransactionDate in \'Month yyyy\' format, e.g. \'April 2025\') for every transaction made from April to June.',
+        'Buat view bernama \'ViewQuarterTransaction\' untuk menampilkan TransactionID, CustomerName, StaffName, dan Period (didapat dari TransactionDate dengan format \'Month yyyy\', contoh \'April 2025\') untuk setiap transaksi dari bulan April sampai Juni.'],
+      sql: `CREATE VIEW ViewQuarterTransaction AS
+SELECT TransactionID, CustomerName, StaffName, DATE_FORMAT(TransactionDate, '%M %Y') AS Period
 FROM TransactionHeader th
-JOIN TransactionDetail td ON th.TransactionID = td.TransactionID
-JOIN MsWallet mw ON td.WalletID = mw.WalletID
-GROUP BY MONTH(TransactionDate)
-HAVING SUM(Quantity * WalletPrice) > 1500000;`,
-      hints: [['GROUP BY MONTH(TransactionDate).', 'GROUP BY MONTH(TransactionDate).'], ['HAVING SUM(Quantity * WalletPrice) > 1500000', 'HAVING SUM(Quantity * WalletPrice) > 1500000']],
-      explain: ['January, March and July pass; May (1450000) does not.', 'Januari, Maret, dan Juli lolos; Mei (1450000) tidak.']
+JOIN MsCustomer mc ON th.CustomerID = mc.CustomerID
+JOIN MsStaff ms ON th.StaffID = ms.StaffID
+WHERE MONTH(TransactionDate) BETWEEN 4 AND 6;`,
+      hints: [['Join TransactionHeader with both MsCustomer and MsStaff.',
+        'JOIN TransactionHeader dengan MsCustomer dan MsStaff.'],
+        ['DATE_FORMAT(TransactionDate, \'%M %Y\') ... WHERE MONTH(TransactionDate) BETWEEN 4 AND 6',
+        'DATE_FORMAT(TransactionDate, \'%M %Y\') ... WHERE MONTH(TransactionDate) BETWEEN 4 AND 6']],
+      explain: ['QUARTER(TransactionDate) = 2 selects the same months.',
+        'QUARTER(TransactionDate) = 2 memilih bulan yang sama.']
     },
     {
       topic: 'view', tables: ['MsWallet'], keys: ['CREATE VIEW', 'AVG'],
@@ -254,23 +255,21 @@ WHERE WalletID IN (SELECT WalletID FROM TransactionDetail WHERE Quantity = 5);`,
       explain: ['WA003 and WA009 were each bought 5 at a time. Each wallet is updated once even if it matched more than once.', 'WA003 dan WA009 masing-masing pernah dibeli 5 sekaligus. Setiap dompet diubah sekali walaupun cocok lebih dari sekali.']
     },
     {
-      topic: 'update', tables: ['MsWallet', 'TransactionDetail'], keys: ['UPDATE', 'IN', 'HAVING', 'AVG'],
-      task: ['Update wallet data from MsWallet by decreasing its price by 10% for every wallet whose total Quantity sold is more than the average total Quantity sold per wallet.',
-        'Ubah data dompet di MsWallet dengan menurunkan harganya sebesar 10% untuk setiap dompet yang total Quantity terjualnya lebih dari rata-rata total Quantity terjual per dompet.'],
-      sql: `UPDATE MsWallet
-SET WalletPrice = WalletPrice * 0.9
-WHERE WalletID IN (
-  SELECT WalletID
-  FROM TransactionDetail
-  GROUP BY WalletID
-  HAVING SUM(Quantity) > (
-    SELECT AVG(x.Total)
-    FROM (SELECT SUM(Quantity) AS Total FROM TransactionDetail GROUP BY WalletID) AS x
-  )
-);`,
-      hints: [['Totals per wallet: GROUP BY WalletID. Their average needs an alias subquery.', 'Total per dompet: GROUP BY WalletID. Rata-ratanya butuh alias subquery.'],
-        ['HAVING SUM(Quantity) > (SELECT AVG(x.Total) FROM (SELECT SUM(Quantity) AS Total FROM TransactionDetail GROUP BY WalletID) AS x)', 'HAVING SUM(Quantity) > (SELECT AVG(x.Total) FROM (SELECT SUM(Quantity) AS Total FROM TransactionDetail GROUP BY WalletID) AS x)']],
-      explain: ['The average of the per-wallet totals is about 3.9, so wallets with 4 or more pieces sold get the discount.', 'Rata-rata total per dompet sekitar 3.9, jadi dompet yang terjual 4 buah atau lebih mendapat potongan.']
+      topic: 'update', tables: ['MsWallet', 'TransactionDetail', 'TransactionHeader', 'MsCustomer'], keys: ['UPDATE', 'JOIN'],
+      task: ['Update wallet data from MsWallet by increasing its price by 5000 for every wallet that has been bought by a female customer.',
+        'Ubah data dompet di MsWallet dengan menaikkan harganya sebesar 5000 untuk setiap dompet yang pernah dibeli customer perempuan.'],
+      sql: `UPDATE MsWallet mw
+JOIN TransactionDetail td ON mw.WalletID = td.WalletID
+JOIN TransactionHeader th ON td.TransactionID = th.TransactionID
+JOIN MsCustomer mc ON th.CustomerID = mc.CustomerID
+SET WalletPrice = WalletPrice + 5000
+WHERE CustomerGender = 'Female';`,
+      hints: [['The path is MsWallet → TransactionDetail → TransactionHeader → MsCustomer.',
+        'Jalurnya MsWallet → TransactionDetail → TransactionHeader → MsCustomer.'],
+        ['SET WalletPrice = WalletPrice + 5000 WHERE CustomerGender = \'Female\'',
+        'SET WalletPrice = WalletPrice + 5000 WHERE CustomerGender = \'Female\'']],
+      explain: ['A wallet bought twice by female customers is still increased only once.',
+        'Dompet yang dibeli dua kali oleh customer perempuan tetap dinaikkan sekali.']
     },
     {
       topic: 'delete', tables: ['TransactionHeader', 'TransactionDetail', 'MsCustomer'], keys: ['DELETE', 'LIKE'],

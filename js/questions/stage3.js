@@ -1,9 +1,9 @@
-// Stage 3 · Iron: HAVING starts here; string/date functions, IN subqueries, CHANGE, JOIN update.
+// Stage 3 · Iron: string and date functions, joins, IN subqueries, CHANGE, JOIN update.
 // Includes lab practice questions (CONCAT/YEAR, REPLACE/UNION/LIKE, email CHECK, LOWER/IN/ORDER BY).
 DBF.stages.push({
   key: 'iron',
   name: ['Iron Forge', 'Tempa Besi'],
-  blurb: ['Heat it up: HAVING, string and date functions, subqueries.', 'Panaskan: HAVING, fungsi teks dan tanggal, subquery.'],
+  blurb: ['Heat it up: joins, string and date functions.', 'Panaskan: JOIN, fungsi teks dan tanggal.'],
   questions: [
     {
       topic: 'select', tables: ['MsCustomer'], keys: ['CONCAT', 'YEAR'],
@@ -18,29 +18,34 @@ WHERE CustomerGender = 'Female' AND YEAR(CustomerDOB) <= 1994;`,
         "Kolom tetap bernama CustomerName karena AS CustomerName. Perhatikan spasi di dalam 'Ms. ' agar hasilnya 'Ms. Ayu Kartika'."]
     },
     {
-      topic: 'select', tables: ['TransactionHeader'], keys: ['COUNT', 'GROUP BY', 'HAVING'],
-      task: ['Display CustomerID and Total Transaction (obtained from the number of transactions) for every customer who has made more than 1 transaction.',
-        'Tampilkan CustomerID dan Total Transaction (didapat dari jumlah transaksi) untuk setiap customer yang sudah melakukan lebih dari 1 transaksi.'],
-      sql: `SELECT CustomerID, COUNT(TransactionID) AS \`Total Transaction\`
-FROM TransactionHeader
-GROUP BY CustomerID
-HAVING COUNT(TransactionID) > 1;`,
-      hints: [['GROUP BY CustomerID makes one row per customer; COUNT counts their transactions.', 'GROUP BY CustomerID membuat satu baris per customer; COUNT menghitung transaksinya.'],
-        ['Filter the groups with HAVING COUNT(TransactionID) > 1.', 'Saring grup dengan HAVING COUNT(TransactionID) > 1.']],
-      explain: ['WHERE filters rows before grouping; HAVING filters groups after they are counted, so a condition on COUNT goes in HAVING.',
-        'WHERE menyaring baris sebelum dikelompokkan; HAVING menyaring grup setelah dihitung, jadi kondisi pada COUNT ditulis di HAVING.']
+      topic: 'select', tables: ['TransactionHeader', 'MsCustomer'], keys: ['JOIN', 'UPPER', 'DATE_FORMAT', 'LIKE'],
+      task: ['Display TransactionID, Customer Name (obtained from CustomerName in uppercase format), and Transaction Date (obtained from TransactionDate in \'dd Mon yyyy\' format, e.g. \'10 Jan 2025\') for every transaction made by a customer whose CustomerAddress contains \'Street\'.',
+        'Tampilkan TransactionID, Customer Name (didapat dari CustomerName dalam huruf besar), dan Transaction Date (didapat dari TransactionDate dengan format \'dd Mon yyyy\', contoh \'10 Jan 2025\') untuk setiap transaksi yang dibuat customer dengan CustomerAddress mengandung \'Street\'.'],
+      sql: `SELECT TransactionID, UPPER(CustomerName) AS \`Customer Name\`, DATE_FORMAT(TransactionDate, '%d %b %Y') AS \`Transaction Date\`
+FROM TransactionHeader th
+JOIN MsCustomer mc ON th.CustomerID = mc.CustomerID
+WHERE CustomerAddress LIKE '%Street%';`,
+      hints: [['In DATE_FORMAT, %d is the day, %b the short month name and %Y the year.',
+        'Di DATE_FORMAT, %d adalah hari, %b nama bulan singkat, dan %Y tahun.'],
+        ['UPPER(CustomerName) AS `Customer Name` ... WHERE CustomerAddress LIKE \'%Street%\'',
+        'UPPER(CustomerName) AS `Customer Name` ... WHERE CustomerAddress LIKE \'%Street%\'']],
+      explain: ['%b gives \'Jan\', %M gives \'January\', %m gives \'01\'. The filter uses a column that is not displayed, which is fine.',
+        '%b menghasilkan \'Jan\', %M menghasilkan \'January\', %m menghasilkan \'01\'. Filter boleh memakai kolom yang tidak ditampilkan.']
     },
     {
-      topic: 'select', tables: ['MsWallet', 'TransactionDetail'], keys: ['SUM', 'JOIN', 'GROUP BY', 'HAVING'],
-      task: ['Display WalletColor and Total Sold (obtained from the total Quantity) for every wallet color whose total Quantity sold is more than 5.',
-        'Tampilkan WalletColor dan Total Sold (didapat dari total Quantity) untuk setiap warna dompet yang total Quantity terjualnya lebih dari 5.'],
-      sql: `SELECT WalletColor, SUM(Quantity) AS \`Total Sold\`
-FROM MsWallet mw
-JOIN TransactionDetail td ON mw.WalletID = td.WalletID
-GROUP BY WalletColor
-HAVING SUM(Quantity) > 5;`,
-      hints: [['JOIN to get the color, then GROUP BY WalletColor.', 'JOIN untuk mendapat warna, lalu GROUP BY WalletColor.'], ['HAVING SUM(Quantity) > 5', 'HAVING SUM(Quantity) > 5']],
-      explain: ['Three black wallets are summed together into one Black group (17 pieces).', 'Tiga dompet hitam dijumlahkan menjadi satu grup Black (17 buah).']
+      topic: 'select', tables: ['TransactionDetail', 'MsWallet'], keys: ['JOIN', 'CEILING', 'CONCAT'],
+      task: ['Display TransactionID, WalletColor, Quantity, and Price Level (obtained from WalletPrice divided by 100000, rounded up, and followed by the text \' Star\') for every transaction detail whose Quantity is at least 3.',
+        'Tampilkan TransactionID, WalletColor, Quantity, dan Price Level (didapat dari WalletPrice dibagi 100000, dibulatkan ke atas, lalu diikuti teks \' Star\') untuk setiap detail transaksi yang Quantity-nya minimal 3.'],
+      sql: `SELECT TransactionID, WalletColor, Quantity, CONCAT(CEILING(WalletPrice / 100000), ' Star') AS \`Price Level\`
+FROM TransactionDetail td
+JOIN MsWallet mw ON td.WalletID = mw.WalletID
+WHERE Quantity >= 3;`,
+      hints: [['CEILING(x) rounds a number up.',
+        'CEILING(x) membulatkan angka ke atas.'],
+        ['CONCAT(CEILING(WalletPrice / 100000), \' Star\')',
+        'CONCAT(CEILING(WalletPrice / 100000), \' Star\')']],
+      explain: ['CEILING(1.2) is 2, while FLOOR(1.2) is 1 and ROUND(1.2) is 1.',
+        'CEILING(1.2) hasilnya 2, sedangkan FLOOR(1.2) hasilnya 1 dan ROUND(1.2) hasilnya 1.']
     },
     {
       topic: 'select', tables: ['MsWallet', 'TransactionDetail'], keys: ['NOT IN'],
@@ -83,20 +88,24 @@ WHERE CustomerDOB = (SELECT MAX(CustomerDOB) FROM MsCustomer);`,
       explain: ['You cannot write WHERE StaffDOB = MIN(StaffDOB); the aggregate has to be inside a subquery.', 'Tidak bisa menulis WHERE StaffDOB = MIN(StaffDOB); agregat harus di dalam subquery.']
     },
     {
-      topic: 'union', tables: ['MsWallet', 'TransactionDetail'], keys: ['CONCAT', 'IN', 'HAVING', 'UNION'],
-      task: ["Display Wallet (obtained from WalletID followed by ' - ' and WalletColor, e.g. 'WA001 - Black') and Status (obtained from the text 'Premium') for every wallet whose WalletPrice is more than 400000. Then, combine it with Wallet and Status (obtained from the text 'Best Seller') for every wallet whose total Quantity sold is more than 5.",
-        "Tampilkan Wallet (didapat dari WalletID diikuti ' - ' dan WalletColor, contoh 'WA001 - Black') dan Status (didapat dari teks 'Premium') untuk setiap dompet yang WalletPrice-nya lebih dari 400000. Lalu, gabungkan dengan Wallet dan Status (didapat dari teks 'Best Seller') untuk setiap dompet yang total Quantity terjualnya lebih dari 5."],
-      sql: `SELECT CONCAT(WalletID, ' - ', WalletColor) AS Wallet, 'Premium' AS Status
-FROM MsWallet
-WHERE WalletPrice > 400000
+      topic: 'union', tables: ['MsCustomer', 'MsStaff', 'TransactionHeader'], keys: ['LEFT', 'LOCATE', 'DATE_FORMAT', 'JOIN', 'UNION'],
+      task: ['Display Name (obtained from the first name of CustomerName) and Transaction Date (obtained from TransactionDate in \'dd/mm/yyyy\' format) for every customer who made a transaction in January. Then, combine it with Name (obtained from the first name of StaffName) and Transaction Date for every staff who handled a transaction in June.',
+        'Tampilkan Name (didapat dari nama depan CustomerName) dan Transaction Date (didapat dari TransactionDate dengan format \'dd/mm/yyyy\') untuk setiap customer yang bertransaksi di bulan Januari. Lalu, gabungkan dengan Name (didapat dari nama depan StaffName) dan Transaction Date untuk setiap staff yang menangani transaksi di bulan Juni.'],
+      sql: `SELECT LEFT(CustomerName, LOCATE(' ', CustomerName) - 1) AS Name, DATE_FORMAT(TransactionDate, '%d/%m/%Y') AS \`Transaction Date\`
+FROM MsCustomer mc
+JOIN TransactionHeader th ON mc.CustomerID = th.CustomerID
+WHERE MONTH(TransactionDate) = 1
 UNION
-SELECT CONCAT(WalletID, ' - ', WalletColor), 'Best Seller'
-FROM MsWallet
-WHERE WalletID IN (SELECT WalletID FROM TransactionDetail GROUP BY WalletID HAVING SUM(Quantity) > 5);`,
-      hints: [["CONCAT(WalletID, ' - ', WalletColor)", "CONCAT(WalletID, ' - ', WalletColor)"],
-        ['Best sellers: WalletID IN (SELECT WalletID FROM TransactionDetail GROUP BY WalletID HAVING SUM(Quantity) > 5)', 'Best seller: WalletID IN (SELECT WalletID FROM TransactionDetail GROUP BY WalletID HAVING SUM(Quantity) > 5)']],
-      explain: ["WA008 appears twice because its Status differs ('Premium' and 'Best Seller'); UNION only removes rows that are completely equal.",
-        "WA008 muncul dua kali karena Status-nya berbeda ('Premium' dan 'Best Seller'); UNION hanya membuang baris yang sama persis."]
+SELECT LEFT(StaffName, LOCATE(' ', StaffName) - 1), DATE_FORMAT(TransactionDate, '%d/%m/%Y')
+FROM MsStaff ms
+JOIN TransactionHeader th ON ms.StaffID = th.StaffID
+WHERE MONTH(TransactionDate) = 6;`,
+      hints: [['LOCATE(\' \', name) gives the position of the first space.',
+        'LOCATE(\' \', nama) memberi posisi spasi pertama.'],
+        ['First name: LEFT(CustomerName, LOCATE(\' \', CustomerName) - 1)',
+        'Nama depan: LEFT(CustomerName, LOCATE(\' \', CustomerName) - 1)']],
+      explain: ['The - 1 drops the space itself. SUBSTRING_INDEX(CustomerName, \' \', 1) also works.',
+        '- 1 membuang spasinya. SUBSTRING_INDEX(CustomerName, \' \', 1) juga bisa.']
     },
     {
       topic: 'union', tables: ['MsStaff', 'MsCustomer'], keys: ['YEAR', 'UNION'],
@@ -157,16 +166,19 @@ ALTER TABLE MsCustomer ADD CONSTRAINT checkCustomerEmail CHECK (CustomerEmail LI
       explain: ['The older MariaDB in the lab has no RENAME COLUMN, so use CHANGE, which also needs the data type.', 'MariaDB versi lama di lab tidak punya RENAME COLUMN, jadi gunakan CHANGE yang juga butuh tipe data.']
     },
     {
-      topic: 'view', tables: ['MsWallet'], keys: ['CREATE VIEW', 'COUNT', 'GROUP BY', 'HAVING'],
-      task: ["Create a view named 'ViewPopularColor' to display WalletColor and Total Wallet (obtained from the number of wallets) for every wallet color that has more than 1 wallet.",
-        "Buat view bernama 'ViewPopularColor' untuk menampilkan WalletColor dan Total Wallet (didapat dari jumlah dompet) untuk setiap warna dompet yang memiliki lebih dari 1 dompet."],
-      sql: `CREATE VIEW ViewPopularColor AS
-SELECT WalletColor, COUNT(WalletID) AS \`Total Wallet\`
-FROM MsWallet
-GROUP BY WalletColor
-HAVING COUNT(WalletID) > 1;`,
-      hints: [['GROUP BY WalletColor, COUNT the wallets.', 'GROUP BY WalletColor, COUNT dompetnya.'], ['... HAVING COUNT(WalletID) > 1', '... HAVING COUNT(WalletID) > 1']],
-      explain: ['Only Black (3 wallets) and Brown (2 wallets) have more than one wallet.', 'Hanya Black (3 dompet) dan Brown (2 dompet) yang punya lebih dari satu dompet.']
+      topic: 'view', tables: ['MsCustomer'], keys: ['CREATE VIEW', 'UPPER', 'LEFT', 'LOCATE', 'LIKE'],
+      task: ['Create a view named \'ViewCustomerStreet\' to display CustomerName (obtained from CustomerName in uppercase format) and Street Name (obtained from CustomerAddress before the text \' No.\') for every customer whose CustomerAddress contains \'Street\'.',
+        'Buat view bernama \'ViewCustomerStreet\' untuk menampilkan CustomerName (didapat dari CustomerName dalam huruf besar) dan Street Name (didapat dari CustomerAddress sebelum teks \' No.\') untuk setiap customer yang CustomerAddress-nya mengandung \'Street\'.'],
+      sql: `CREATE VIEW ViewCustomerStreet AS
+SELECT UPPER(CustomerName) AS CustomerName, LEFT(CustomerAddress, LOCATE(' No.', CustomerAddress) - 1) AS \`Street Name\`
+FROM MsCustomer
+WHERE CustomerAddress LIKE '%Street%';`,
+      hints: [['LOCATE(\' No.\', CustomerAddress) finds where \' No.\' starts.',
+        'LOCATE(\' No.\', CustomerAddress) mencari posisi awal \' No.\'.'],
+        ['LEFT(CustomerAddress, LOCATE(\' No.\', CustomerAddress) - 1)',
+        'LEFT(CustomerAddress, LOCATE(\' No.\', CustomerAddress) - 1)']],
+      explain: ['LOCATE returns the position of the first match, or 0 when the text is not found.',
+        'LOCATE mengembalikan posisi kecocokan pertama, atau 0 jika teks tidak ditemukan.']
     },
     {
       topic: 'view', tables: ['MsCustomer'], keys: ['CREATE VIEW', 'CONCAT', 'IFNULL'],
@@ -192,16 +204,20 @@ GROUP BY TransactionID;`,
       explain: ['Each detail row is multiplied first, then SUM adds the rows of the same transaction.', 'Setiap baris detail dikalikan dulu, lalu SUM menjumlahkan baris dari transaksi yang sama.']
     },
     {
-      topic: 'view', tables: ['MsCustomer', 'TransactionHeader'], keys: ['CREATE VIEW', 'IN', 'GROUP BY', 'HAVING'],
-      task: ["Create a view named 'ViewLoyalCustomer' to display CustomerID and CustomerName for every customer who has made at least 2 transactions.",
-        "Buat view bernama 'ViewLoyalCustomer' untuk menampilkan CustomerID dan CustomerName untuk setiap customer yang sudah melakukan minimal 2 transaksi."],
-      sql: `CREATE VIEW ViewLoyalCustomer AS
-SELECT CustomerID, CustomerName
-FROM MsCustomer
-WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader GROUP BY CustomerID HAVING COUNT(TransactionID) >= 2);`,
-      hints: [['Find the CustomerIDs with 2 or more transactions in a subquery.', 'Cari CustomerID dengan 2 transaksi atau lebih di subquery.'],
-        ['WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader GROUP BY CustomerID HAVING COUNT(TransactionID) >= 2)', 'WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader GROUP BY CustomerID HAVING COUNT(TransactionID) >= 2)']],
-      explain: ['IN + a grouped subquery gives one row per customer. A JOIN with GROUP BY and HAVING also works.', 'IN + subquery yang dikelompokkan memberi satu baris per customer. JOIN dengan GROUP BY dan HAVING juga bisa.']
+      topic: 'view', tables: ['TransactionHeader', 'MsStaff'], keys: ['CREATE VIEW', 'JOIN', 'DATE_FORMAT', 'LIKE'],
+      task: ['Create a view named \'ViewMaleStaffTransaction\' to display TransactionID, StaffName, and Day (obtained from the day name of TransactionDate) for every transaction handled by a male staff whose StaffName contains \'a\'.',
+        'Buat view bernama \'ViewMaleStaffTransaction\' untuk menampilkan TransactionID, StaffName, dan Day (didapat dari nama hari TransactionDate) untuk setiap transaksi yang ditangani staff laki-laki yang StaffName-nya mengandung \'a\'.'],
+      sql: `CREATE VIEW ViewMaleStaffTransaction AS
+SELECT TransactionID, StaffName, DATE_FORMAT(TransactionDate, '%W') AS Day
+FROM TransactionHeader th
+JOIN MsStaff ms ON th.StaffID = ms.StaffID
+WHERE StaffGender = 'Male' AND StaffName LIKE '%a%';`,
+      hints: [['DATE_FORMAT(date, \'%W\') gives the day name.',
+        'DATE_FORMAT(tanggal, \'%W\') menghasilkan nama hari.'],
+        ['WHERE StaffGender = \'Male\' AND StaffName LIKE \'%a%\'',
+        'WHERE StaffGender = \'Male\' AND StaffName LIKE \'%a%\'']],
+      explain: ['DAYNAME(TransactionDate) gives the same result.',
+        'DAYNAME(TransactionDate) memberi hasil yang sama.']
     },
     {
       topic: 'update', tables: ['MsWallet', 'TransactionDetail', 'TransactionHeader', 'MsStaff'], keys: ['UPDATE', 'JOIN'],
@@ -217,14 +233,20 @@ WHERE StaffName = 'Citra Lestari';`,
       explain: ['The JOINs come before SET. A WHERE WalletID IN (subquery with the same JOINs) works too.', 'JOIN ditulis sebelum SET. WHERE WalletID IN (subquery dengan JOIN yang sama) juga benar.']
     },
     {
-      topic: 'update', tables: ['MsCustomer', 'TransactionHeader'], keys: ['UPDATE', 'CONCAT', 'IN', 'HAVING'],
-      task: ["Update customer data from MsCustomer by adding the text ' (VIP)' at the end of CustomerName for every customer who has made more than 2 transactions.",
-        "Ubah data customer di MsCustomer dengan menambahkan teks ' (VIP)' di akhir CustomerName untuk setiap customer yang sudah melakukan lebih dari 2 transaksi."],
-      sql: `UPDATE MsCustomer
-SET CustomerName = CONCAT(CustomerName, ' (VIP)')
-WHERE CustomerID IN (SELECT CustomerID FROM TransactionHeader GROUP BY CustomerID HAVING COUNT(TransactionID) > 2);`,
-      hints: [["CONCAT(CustomerName, ' (VIP)')", "CONCAT(CustomerName, ' (VIP)')"], ['Find the customers with a subquery using GROUP BY and HAVING.', 'Cari customer-nya dengan subquery yang memakai GROUP BY dan HAVING.']],
-      explain: ["CustomerName + ' (VIP)' does not work in MariaDB: + converts both sides to numbers.", "CustomerName + ' (VIP)' tidak berfungsi di MariaDB: + mengubah kedua sisi menjadi angka."]
+      topic: 'update', tables: ['MsCustomer', 'TransactionHeader', 'MsStaff'], keys: ['UPDATE', 'UPPER', 'JOIN'],
+      task: ['Update customer data from MsCustomer by changing CustomerName into uppercase format for every customer whose transaction was handled by the staff named \'Andi Pratama\'.',
+        'Ubah data customer di MsCustomer dengan mengganti CustomerName menjadi huruf besar untuk setiap customer yang transaksinya ditangani staff bernama \'Andi Pratama\'.'],
+      sql: `UPDATE MsCustomer mc
+JOIN TransactionHeader th ON mc.CustomerID = th.CustomerID
+JOIN MsStaff ms ON th.StaffID = ms.StaffID
+SET CustomerName = UPPER(CustomerName)
+WHERE StaffName = 'Andi Pratama';`,
+      hints: [['Join MsCustomer → TransactionHeader → MsStaff inside the UPDATE.',
+        'JOIN MsCustomer → TransactionHeader → MsStaff di dalam UPDATE.'],
+        ['SET CustomerName = UPPER(CustomerName) WHERE StaffName = \'Andi Pratama\'',
+        'SET CustomerName = UPPER(CustomerName) WHERE StaffName = \'Andi Pratama\'']],
+      explain: ['The JOINs come before SET. A customer matched twice is still changed only once.',
+        'JOIN ditulis sebelum SET. Customer yang cocok dua kali tetap diubah sekali.']
     },
     {
       topic: 'delete', tables: ['TransactionDetail', 'MsWallet'], keys: ['DELETE', 'IN'],
