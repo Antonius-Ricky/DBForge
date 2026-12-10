@@ -226,6 +226,7 @@
   const rankMetal = (r) => (r === 0 ? '#ff7a1a' : r === 6 ? '#ffd76a' : metal(stages[r - 1].key));
 
   const ICONS = {
+    book: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 3 1.4V21a4 4 0 0 0-3-1H2zm20 0h-6a4 4 0 0 0-3 1.4V21a4 4 0 0 1 3-1h6z"/></svg>',
     hammer: '<svg viewBox="0 0 24 24"><path d="M2 19.6 13.3 8.3l2.4 2.4L4.4 22zM12 4l4-3 7 7-3 4-2-2-1.3 1.3-5.4-5.4L12.7 4.6z"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h8V7a4 4 0 0 0-8 0z"/></svg>'
   };
@@ -405,8 +406,10 @@
         <div>
           <h1>${t('heroTitle')}</h1>
           <p>${t('heroText')}</p>
-          <button class="btn primary" data-action="stage" data-stage="${resumeIdx}">${hammerBtn()} ${resuming ? t('cont') : t('start')}: ${esc(L(stages[resumeIdx].name))}</button>
-          <button class="btn" data-action="study">📖 ${t('study')}</button>
+          <div class="hero-actions">
+            <button class="btn primary" data-action="stage" data-stage="${resumeIdx}">${hammerBtn()} ${resuming ? t('cont') : t('start')}: ${esc(L(stages[resumeIdx].name))}</button>
+            <button class="btn" data-action="study">${ICONS.book} ${t('study')}</button>
+          </div>
         </div>
         <button class="panel rank-card" style="--metal:${rankMetal(r)}" data-action="profile">
           <div class="rank-top"><div class="rank-medal">${ICONS.hammer}</div><div><span class="muted">Rank</span><h2>${esc(L(RANKS[r]))}</h2></div></div>
@@ -465,7 +468,7 @@
             <div class="code"><pre id="hl" aria-hidden="true"></pre><textarea id="sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="SQL query" placeholder="${esc(t('placeholder'))}"></textarea></div>
           </div>
           <div class="actions">
-            <button class="btn" data-action="hint" ${hintsLeft && !a.revealed ? '' : 'disabled'}>💡 ${hintsLeft ? `${t('hint')} (−${HINT_COST})` : t('noHints')}</button>
+            <button class="btn" data-action="hint" ${hintsLeft && !a.revealed ? '' : 'disabled'}>${hintsLeft ? `${t('hint')} (−${HINT_COST})` : t('noHints')}</button>
             <button class="btn" data-action="run" title="Ctrl+Shift+Enter">▷ ${t('run')}</button>
             <span class="spacer"></span>
             <button class="btn primary" data-action="strike">${hammerBtn()} ${t('strike')} <kbd>Ctrl+↵</kbd></button>
@@ -703,7 +706,7 @@
       <h1>${t('stageDone', { stage: esc(L(st.name)) })}</h1>
       <div class="big-score" id="bigScore">0</div>
       <div class="verdict ${passed ? 'pass' : 'fail'}">${passed ? (next ? t('pass') : t('passLast')) : t('fail', { pass: PASS })}${d.newBest ? ' · ' + t('newBest') : ''}</div>
-      ${d.rankAfter > d.rankBefore ? `<div class="rankup" style="--metal:${rankMetal(d.rankAfter)}">🏅 ${t('rankUp', { rank: esc(L(RANKS[d.rankAfter])) })}</div>` : ''}
+      ${d.rankAfter > d.rankBefore ? `<div class="rankup" style="--metal:${rankMetal(d.rankAfter)}">${t('rankUp', { rank: esc(L(RANKS[d.rankAfter])) })}</div>` : ''}
       <div class="pips" style="grid-template-columns:repeat(${st.questions.length},1fr)">${pips}</div>
       <div class="topic-scores">${topics}</div>
       <div class="actions">

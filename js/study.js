@@ -93,7 +93,7 @@
       <div class="keys">(${q.keys.map(esc).join(', ')})</div>
       <textarea id="studySql" class="study-sql" spellcheck="false" autocapitalize="off" aria-label="SQL" placeholder="${esc(t('placeholder'))}">${esc(drafts[l.id] || '')}</textarea>
       <div class="actions">
-        <button class="btn" data-study="hint" ${(hints[l.id] || 0) < q.hints.length ? '' : 'disabled'}>💡 ${t('hint')}</button>
+        <button class="btn" data-study="hint" ${(hints[l.id] || 0) < q.hints.length ? '' : 'disabled'}>${t('hint')}</button>
         <button class="btn" data-study="answer">${t('answer')}</button>
         <span class="spacer"></span>
         <button class="btn primary" data-study="check">${t('check')}</button>

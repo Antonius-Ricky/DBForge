@@ -130,7 +130,7 @@
       .map((u) => ({ u, s: userStats(u) }))
       .sort((a, b) => b.s.points - a.s.points || b.s.lastActive - a.s.lastActive)
       .map(({ u, s }) => `<tr class="click" data-admin="user" data-key="${esc(u.username)}" tabindex="0">
-        <td>${esc(u.displayName)} <span class="muted">@${esc(u.username)}</span>${u.admin ? ' <span class="tag">admin</span>' : ''}${u.locked ? ' 🔒' : ''}</td>
+        <td>${esc(u.displayName)} <span class="muted">@${esc(u.username)}</span>${u.admin ? ' <span class="tag">admin</span>' : ''}${u.locked ? ' <span class="tag">locked</span>' : ''}</td>
         <td>${s.cleared}/${stages.length}</td><td>${s.points}</td><td>${s.tried}</td><td>${s.perfect}</td><td>${u.attempts}</td>
         <td>${date(s.lastActive)}</td><td>${date(Date.parse(u.createdAt))}</td></tr>`).join('');
     return rows ? table([t('name'), t('cleared'), t('points'), t('done'), t('perfect'), t('strikes'), t('last'), t('joined')], rows) : `<p class="muted">${t('none')}</p>`;
@@ -154,7 +154,7 @@
     }).join('');
     const recent = u.activity.slice(0, 20).map((a) => `<tr><td>${time(a.t)}</td><td>${ROMAN[a.s]} · ${a.q + 1}</td><td>${TOPICS[a.topic]}</td><td><span class="score-dot" style="background:${color(a.score)}"></span>${a.score}</td></tr>`).join('');
     return `<div><button class="btn ghost" data-admin="users">← ${t('back')}</button></div>
-      <div class="panel pcard"><h2>${esc(u.displayName)}</h2><div class="muted">@${esc(u.username)} · ${t('joined')}: ${date(Date.parse(u.createdAt))} · ${t('last')}: ${date(s.lastActive)}${u.locked ? ' · 🔒' : ''}</div></div>
+      <div class="panel pcard"><h2>${esc(u.displayName)}</h2><div class="muted">@${esc(u.username)} · ${t('joined')}: ${date(Date.parse(u.createdAt))} · ${t('last')}: ${date(s.lastActive)}${u.locked ? ' · locked' : ''}</div></div>
       <div class="tiles">${tiles}</div>
       <div class="panel pcard"><h2>${t('perQ')}</h2>${perQ}</div>
       <div class="profile-grid">
