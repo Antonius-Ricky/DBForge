@@ -36,8 +36,10 @@
     map: ['Map', 'Peta'], finish: ['Finish stage', 'Selesaikan stage'],
     freshData: ['Every question starts from the original data shown below.', 'Setiap soal dimulai dari data asli di bawah.'],
     placeholder: ['-- Write your MariaDB query here\n-- Ctrl+Enter to strike', '-- Tulis query MariaDB di sini\n-- Ctrl+Enter untuk menempa'],
-    hint: ['Hint', 'Petunjuk'], noHints: ['No more hints', 'Petunjuk habis'], run: ['Test run', 'Coba jalankan'], strike: ['Strike', 'Tempa'],
-    runTitle: ['Test run result (not graded)', 'Hasil coba jalankan (tidak dinilai)'], tableAfter: ['{t} after your query', '{t} setelah query-mu'],
+    hint: ['Hint', 'Petunjuk'], noHints: ['No more hints', 'Petunjuk habis'], run: ['Test run', 'Coba jalankan'],
+    compareIntro: ['This is what your query should produce. Press Test run to compare (not graded).', 'Ini hasil yang harus dihasilkan query-mu. Tekan Coba jalankan untuk membandingkan (tidak dinilai).'],
+    correct: ['Correct: your result matches', 'Benar: hasilmu sudah cocok'], notYet: ['Not correct yet', 'Belum benar'], rowsWord: ['rows', 'baris'],
+    legendExtra: ['in yours, not expected', 'ada di hasilmu, tidak diharapkan'], legendMiss: ['expected, missing in yours', 'diharapkan, tidak ada di hasilmu'], strike: ['Strike', 'Tempa'],
     noRows: ['(no rows)', '(tidak ada baris)'], emptyQuery: ['Write a query first.', 'Tulis query terlebih dahulu.'],
     titles: [['Flawless forge!', 'Tempaan sempurna!'], ['Solid work', 'Kerja bagus'], ['Needs another heat', 'Perlu dipanaskan lagi'], ['Cracked in the quench', 'Retak saat didinginkan']],
     recorded: ['Recorded score: {s}', 'Skor tercatat: {s}'], hintCost: [' (−{n} for hints)', ' (−{n} karena petunjuk)'],
@@ -250,10 +252,10 @@
   }
 
   /* ---------- tables ---------- */
-  function grid(res) {
+  function grid(res, marked, mark) {
     if (!res) return '';
     const body = res.rows.length
-      ? res.rows.map((r) => `<tr>${r.map((v) => (v === null ? '<td class="null">NULL</td>' : `<td>${esc(typeof v === 'number' ? +v.toFixed(4) : v)}</td>`)).join('')}</tr>`).join('')
+      ? res.rows.map((r, i) => `<tr class="${marked && marked.has(i) ? mark : ''}">${r.map((v) => (v === null ? '<td class="null">NULL</td>' : `<td>${esc(typeof v === 'number' ? +v.toFixed(4) : v)}</td>`)).join('')}</tr>`).join('')
       : `<tr><td class="null" colspan="${res.columns.length || 1}">${t('noRows')}</td></tr>`;
     return `<div class="grid-wrap"><table class="grid"><thead><tr>${res.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
@@ -469,6 +471,7 @@
     const ta = document.getElementById('sql');
     ta.value = a.draft != null ? a.draft : a.sql || '';
     syncHighlight();
+    showCompare();
     requestAnimationFrame(() => { document.getElementById('molten').style.width = (answered / total) * 100 + '%'; });
     if (view.feedback) renderFeedback(view.feedback, false);
     else ta.focus();
@@ -487,25 +490,72 @@
     return { st, r, q: st.questions[r.current], a: r.answers[r.current] };
   }
 
-  function testRun() {
-    const { q } = current();
-    const sql = document.getElementById('sql').value;
-    const box = document.getElementById('preview');
-    if (!sql.trim()) return (box.innerHTML = `<div class="error">${t('emptyQuery')}</div>`);
-    try {
-      const out = engine.run(sql);
-      try {
-        let res = out.result, title = t('runTitle');
-        if (!res && out.views.length) res = engine.query(out.db, `SELECT * FROM \`${out.views[out.views.length - 1]}\``);
-        if (!res) {
-          res = engine.query(out.db, `SELECT * FROM \`${q.tables[0]}\``);
-          title += ' · ' + t('tableAfter', { t: q.tables[0] });
-        }
-        box.innerHTML = `<div class="panel preview fade-in"><h3>${esc(title)}</h3>${grid(res)}</div>`;
-      } finally { out.db.close(); }
-    } catch (e) {
-      box.innerHTML = `<div class="error fade-in">${esc(lang ? e.id || e.message : e.en || e.message)}</div>`;
+  /* ---------- your result vs expected ---------- */
+  const cell = (v) => (v === null ? '∅' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v));
+  const rowKey = (r) => JSON.stringify(r.map(cell));
+  // Rows of a that have no partner in b.
+  function unmatched(a, b) {
+    const left = new Map();
+    b.rows.forEach((r) => left.set(rowKey(r), (left.get(rowKey(r)) || 0) + 1));
+    const out = new Set();
+    a.rows.forEach((r, i) => {
+      const k = rowKey(r);
+      if (left.get(k)) left.set(k, left.get(k) - 1);
+      else out.add(i);
+    });
+    return out;
+  }
+
+  const answers = new WeakMap();
+  const answerOf = (q) => {
+    if (!answers.has(q)) answers.set(q, grade(q, q.sql));
+    return answers.get(q);
+  };
+
+  function comparePanel() {
+    const { q, a, r } = current();
+    const check = view.check && view.check.at === r.current ? view.check : null;
+    const res = check && check.result;
+    const ref = answerOf(q);
+    const table = (res && res.table) || ref.table || q.tables[0];
+    const state = ['update', 'delete'].includes(q.topic);
+    const schema = q.topic === 'alter';
+    let expected = (res && res.expected) || ref.expected;
+    // For ALTER TABLE the rule text of a constraint is the answer, so hide it until solved.
+    if (schema && !a.revealed && !(res && res.score === 100))
+      expected = { columns: expected.columns, rows: expected.rows.map((row) => (/^(CHECK|FOREIGN KEY)$/.test(row[1]) ? [row[0], row[1], row[2], '…'] : row)) };
+    const eLabel = schema ? t('expectedSchema', { t: table }) : state ? t('expectedTable', { t: table }) : t('expected');
+    const yLabel = schema ? t('yoursSchema', { t: table }) : state ? t('yoursTable', { t: table }) : t('yours');
+
+    let status = '', yours = '', miss = null;
+    if (!res) status = `<p class="muted small">${t('compareIntro')}</p>`;
+    else {
+      const ok = res.score === 100;
+      const notes = res.notes.map((n) => `<li>${esc(L([n.en, n.id]))}</li>`).join('');
+      status = `<div class="check ${ok ? 'ok' : 'no'}" role="status">${ok ? '✓ ' + t('correct') : '✗ ' + t('notYet')}</div>${notes ? `<ul class="notes">${notes}</ul>` : ''}`;
+      if (res.got) {
+        const same = res.got.columns.length === res.expected.columns.length;
+        const extra = same ? unmatched(res.got, res.expected) : new Set();
+        miss = same && !schema ? unmatched(res.expected, res.got) : null;
+        yours = `<div><h3>${esc(yLabel)} <span class="muted">· ${res.got.rows.length} ${t('rowsWord')}</span></h3>${grid(res.got, extra, 'extra')}</div>`;
+      }
     }
+    const legend = res && res.score < 100 && res.got ? `<p class="legend-diff small muted"><span class="sw extra"></span>${t('legendExtra')} <span class="sw miss"></span>${t('legendMiss')}</p>` : '';
+    return `<div class="panel preview fade-in">${status}${yours}
+      <div><h3>${esc(eLabel)} <span class="muted">· ${expected.rows.length} ${t('rowsWord')}</span></h3>${grid(expected, miss, 'miss')}</div>${legend}</div>`;
+  }
+
+  function showCompare() {
+    const box = document.getElementById('preview');
+    if (box) box.innerHTML = comparePanel();
+  }
+
+  function testRun() {
+    const { q, r } = current();
+    const sql = document.getElementById('sql').value;
+    if (!sql.trim()) return (document.getElementById('preview').innerHTML = `<div class="error">${t('emptyQuery')}</div>`);
+    view.check = { at: r.current, result: grade(q, sql) };
+    showCompare();
   }
 
   function recordBest(st, idx, a) {
@@ -517,7 +567,6 @@
     const { st, r, q, a } = current();
     const sql = document.getElementById('sql').value;
     if (!sql.trim()) return (document.getElementById('preview').innerHTML = `<div class="error">${t('emptyQuery')}</div>`);
-    document.getElementById('preview').innerHTML = '';
     const result = grade(q, sql);
     a.sql = sql;
     a.draft = sql;
@@ -531,6 +580,7 @@
     store.activity = store.activity.slice(0, 40);
     save();
     view.feedback = { result, at: r.current };
+    view.check = { at: r.current, result };
     animateStrike(() => {
       forge();
       renderFeedback(view.feedback, true);
@@ -562,13 +612,6 @@
     const maxes = [20, 25, 40, 15];
     const parts = res.parts.map((p, k) => `<div><span>${T.parts[k][lang]}</span><b>${p}/${maxes[k]}</b><i style="--w:${(p / maxes[k]) * 100}%;--c:${scoreColor((p / maxes[k]) * 100)}"></i></div>`).join('');
     const notes = res.notes.length ? res.notes.map((n) => `<li>${esc(L([n.en, n.id]))}</li>`).join('') : `<li class="ok">${t('allGood')}</li>`;
-    const tbl = res.table || q.tables[0];
-    const [yLabel, eLabel] = res.kind === 'schema' ? [t('yoursSchema', { t: tbl }), t('expectedSchema', { t: tbl })]
-      : ['update', 'delete'].includes(q.topic) ? [t('yoursTable', { t: tbl }), t('expectedTable', { t: tbl })] : [t('yours'), t('expected')];
-    const compare = res.error && !res.expected ? '' : `<div class="compare">
-        <div><h3>${esc(yLabel)}</h3>${res.got ? grid(res.got) : `<p class="muted">${t('noResult')}</p>`}</div>
-        <div><h3>${esc(eLabel)}</h3>${grid(res.expected)}</div>
-      </div>`;
     const showModel = a.revealed || score === 100;
     const last = r.current === st.questions.length - 1;
 
@@ -582,7 +625,6 @@
         </div>
       </div>
       <ul class="notes">${notes}</ul>
-      ${compare}
       <div class="explain">
         <div><h3>${t('explanation')}</h3><p>${esc(L(q.explain))}</p></div>
         ${showModel ? `<div><h3>${t('model')}</h3><div class="answer">${highlight(q.sql)}</div></div>`
@@ -596,6 +638,7 @@
     </div>`;
     const ring = document.getElementById('ring');
     countUp(document.getElementById('ringNum'), score, animate, (v) => ring.style.setProperty('--p', v));
+    showCompare();
     if (animate) document.getElementById('feedback').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }
 

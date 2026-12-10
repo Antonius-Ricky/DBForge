@@ -15,6 +15,7 @@
   --warn: #ffcc4d;
   --bad: #ff6b5a;
   --metal: var(--ember);
+  color-scheme: dark;
   --radius: 14px;
   --display: Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
   --body: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -453,3 +454,17 @@ select { font: 14px var(--body); color: var(--text); background: #0d0b0a; border
   .cells { grid-template-columns: repeat(10, 1fr); }
   .abar { grid-template-columns: 110px 1fr 80px; }
 }
+
+/* ---------- result comparison under the editor ---------- */
+.preview { display: grid; gap: 12px; }
+.preview > * { min-width: 0; }
+.preview h3 { margin-bottom: 6px; }
+.preview p { margin: 0; }
+.check { padding: 10px 14px; border-radius: 10px; font: 600 16px var(--display); letter-spacing: .02em; }
+.check.ok { background: rgba(127, 216, 143, .15); color: var(--good); border: 1px solid rgba(127, 216, 143, .4); }
+.check.no { background: rgba(255, 107, 90, .12); color: var(--bad); border: 1px solid rgba(255, 107, 90, .35); }
+table.grid tr.extra td { background: rgba(255, 107, 90, .18); }
+table.grid tr.miss td { background: rgba(255, 204, 77, .16); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin: 0 6px 0 10px; }
+.sw.extra { background: rgba(255, 107, 90, .6); margin-left: 0; }
+.sw.miss { background: rgba(255, 204, 77, .6); }
