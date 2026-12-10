@@ -28,6 +28,12 @@ If you only have a public Blob store, set `BLOB_ACCESS=public`. File names still
 - Per-network limits on sign-in and sign-up. They are held per server instance, so the account lockout is the main protection.
 - Unknown usernames take as long to reject as wrong passwords, so names can't be probed.
 
+## When progress is uploaded
+Each upload is one Vercel Blob "advanced operation" (Hobby: 2,000 per month), so uploads are batched:
+at once when a stage is finished or progress is reset, when the tab is hidden or closed (at most once a minute),
+and otherwise 3 minutes after a change. The browser saves instantly, and anything not yet uploaded is sent on the next visit.
+Typed drafts stay on the device until the next upload. The admin dashboard can therefore be a few minutes behind.
+
 ## Admin dashboard
 1. Create your account in the app first.
 2. Set the environment variable `ADMIN_USERNAMES` to your username (several: `name1,name2`) and redeploy.

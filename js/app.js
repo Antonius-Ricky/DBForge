@@ -3,6 +3,8 @@
   const { engine, grade, stages, tables } = DBF;
   const app = document.getElementById('app');
   const PASS = 70, HINT_COST = 5;
+  // Every upload costs one Vercel Blob operation, so account sync is batched.
+  const SYNC_EVERY = 3 * 60 * 1000, HIDE_GAP = 60 * 1000;
   const KEY_GUEST = 'dbforge.v2.guest', KEY_LANG = 'dbforge.lang';
   const KEY_USER = (u) => 'dbforge.v2.user.' + u;
   const METALS = { copper: '#d58049', bronze: '#d2a05a', iron: '#9ea9b5', steel: '#c3d4e4', mythril: '#6fe3d6' };
@@ -83,7 +85,7 @@
       network: ['Cannot reach the server. Check your connection.', 'Tidak bisa terhubung ke server. Periksa koneksimu.'],
       other: ['Something went wrong. Try again.', 'Terjadi kesalahan. Coba lagi.']
     },
-    syncLocal: ['Saved on this device', 'Tersimpan di perangkat ini'], syncSaving: ['Saving…', 'Menyimpan…'], syncSaved: ['Saved to your account', 'Tersimpan di akun'],
+    syncLocal: ['Saved on this device', 'Tersimpan di perangkat ini'], syncSaving: ['Saving…', 'Menyimpan…'], syncPending: ['Saved here · syncs soon', 'Tersimpan di sini · segera disinkron'], syncSaved: ['Saved to your account', 'Tersimpan di akun'],
     syncError: ['Not synced yet, will retry', 'Belum tersinkron, akan dicoba lagi'], syncExpired: ['Signed out, sign in again to sync', 'Sesi berakhir, masuk lagi untuk sinkron'],
     imported: ['Your guest progress was moved into this account.', 'Progres tamumu dipindahkan ke akun ini.'],
     // profile
@@ -104,7 +106,7 @@
   let account = { mode: 'guest', user: null, server: false };
   let store = blankStore();
   let view = { screen: 'loading' };
-  const sync = { state: 'local', timer: null };
+  const sync = { state: 'local', timer: null, last: 0 };
 
   function blankStore() { return { v: 2, updatedAt: 0, progress: {}, activity: [], stats: { attempts: 0, hints: 0 } }; }
   function normalize(s) {
@@ -114,10 +116,11 @@
   }
   const storageKey = () => (account.mode === 'user' ? KEY_USER(account.user.username) : KEY_GUEST);
   function readLocal(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-  function save() {
-    store.updatedAt = Date.now();
+  // localOnly: typed drafts stay on this device and never cause an upload by themselves.
+  function save(localOnly) {
+    if (!localOnly) store.updatedAt = Date.now();
     try { localStorage.setItem(storageKey(), JSON.stringify(store)); } catch (e) { /* storage blocked */ }
-    if (account.mode === 'user') scheduleSync();
+    if (account.mode === 'user' && !localOnly) scheduleSync();
   }
   function prog(key) {
     const p = store.progress[key] || (store.progress[key] = {});
@@ -145,29 +148,31 @@
   }
 
   function scheduleSync() {
-    clearTimeout(sync.timer);
-    setSync('saving');
-    sync.timer = setTimeout(() => pushProgress(false), 2500);
+    if (!sync.timer) sync.timer = setTimeout(() => pushProgress(false), SYNC_EVERY);
+    setSync('pending');
   }
+  // Upload now: finished stage, reset, sign out.
   async function pushProgress(keepalive) {
     clearTimeout(sync.timer);
     sync.timer = null;
     if (account.mode !== 'user') return;
+    sync.last = Date.now();
+    setSync('saving');
     try {
       const r = await api('/api/user', 'PUT', { progress: store, updatedAt: store.updatedAt }, keepalive);
-      if (r.ok) setSync('saved');
+      if (r.ok) setSync(sync.timer ? 'pending' : 'saved');
       else if (r.status === 401) setSync('expired');
-      else { setSync('error'); sync.timer = setTimeout(() => pushProgress(false), 30000); }
+      else { scheduleSync(); setSync('error'); }
     } catch (e) {
+      scheduleSync();
       setSync('error');
-      sync.timer = setTimeout(() => pushProgress(false), 30000);
     }
   }
   function setSync(state) {
     sync.state = state;
     const el = document.getElementById('syncState');
     if (!el) return;
-    const map = { local: 'syncLocal', saving: 'syncSaving', saved: 'syncSaved', error: 'syncError', expired: 'syncExpired' };
+    const map = { local: 'syncLocal', pending: 'syncPending', saving: 'syncSaving', saved: 'syncSaved', error: 'syncError', expired: 'syncExpired' };
     el.className = 'sync ' + state;
     el.title = t(map[state]);
     el.querySelector('span').textContent = t(map[state]);
@@ -187,7 +192,7 @@
     }
     if (!remote || store !== remote) save();
     else { try { localStorage.setItem(storageKey(), JSON.stringify(store)); } catch (e) { /* ignore */ } setSync('saved'); }
-    if (notice) toast(notice);
+    if (notice) { toast(notice); pushProgress(false); }
   }
   function enterGuest() {
     account = { mode: 'guest', user: null, server: account.server };
@@ -672,6 +677,7 @@
     p.history = p.history.slice(-10);
     r.finished = true;
     save();
+    pushProgress(false);
     view = { screen: 'results', stage: view.stage, data: { score, newBest, answers: r.answers, rankBefore, rankAfter: rankIndex() } };
     render();
   }
@@ -827,7 +833,7 @@
     const { a } = current();
     if (a.draft === ta.value) return;
     a.draft = ta.value;
-    save();
+    save(true);
   }
 
   document.addEventListener('click', async (e) => {
@@ -859,6 +865,7 @@
       if (!confirm(t('resetAsk'))) return;
       store = blankStore();
       save();
+      pushProgress(false);
       return render();
     }
     if (act === 'stage') {
@@ -946,7 +953,8 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     saveDraft();
-    if (sync.timer) pushProgress(true);
+    // Switching tabs often must not upload every time; anything left over is sent on the next visit.
+    if (sync.timer && Date.now() - sync.last >= HIDE_GAP) pushProgress(true);
   });
 
   if (!reduced) {

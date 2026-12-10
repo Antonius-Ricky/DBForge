@@ -468,3 +468,4 @@ table.grid tr.miss td { background: rgba(255, 204, 77, .16); }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin: 0 6px 0 10px; }
 .sw.extra { background: rgba(255, 107, 90, .6); margin-left: 0; }
 .sw.miss { background: rgba(255, 204, 77, .6); }
+.sync.pending i { background: var(--warn); }
