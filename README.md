@@ -28,6 +28,15 @@ If you only have a public Blob store, set `BLOB_ACCESS=public`. File names still
 - Per-network limits on sign-in and sign-up. They are held per server instance, so the account lockout is the main protection.
 - Unknown usernames take as long to reject as wrong passwords, so names can't be probed.
 
+## Admin dashboard
+1. Create your account in the app first.
+2. Set the environment variable `ADMIN_USERNAMES` to your username (several: `name1,name2`) and redeploy.
+   Locally in PowerShell: `$env:ADMIN_USERNAMES="yourname"; npm run dev`.
+
+An **Admin** button then appears in the top bar: analytics, every account's progress, and a preview of all questions.
+Listed admin names cannot be signed up again. Admins are left out of the analytics. Scores are graded in each user's browser,
+so treat them as practice data, not as proof of exam results.
+
 ## Playing
 - **Ctrl+Enter**: strike (grade). **Ctrl+Shift+Enter**: test run without grading.
 - Each hint costs 5 points. After you open the model answer, retries no longer change that question's score.

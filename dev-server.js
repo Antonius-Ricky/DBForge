@@ -16,7 +16,7 @@ if (!process.env.AUTH_SECRET) {
   process.env.AUTH_SECRET = fs.readFileSync(file, 'utf8').trim();
 }
 
-const api = { '/api/auth': require('./api/auth'), '/api/user': require('./api/user') };
+const api = { '/api/auth': require('./api/auth'), '/api/user': require('./api/user'), '/api/admin': require('./api/admin') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
 http.createServer((req, res) => {

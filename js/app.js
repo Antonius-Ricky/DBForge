@@ -755,7 +755,7 @@
     document.getElementById('rankChip').innerHTML = `<span class="medal" style="--metal:${rankMetal(r)}">${r === 6 ? '★' : r}</span>${esc(L(RANKS[r]))}`;
     const acct = document.getElementById('account');
     if (view.screen === 'auth' || view.screen === 'loading') acct.innerHTML = '';
-    else if (account.mode === 'user') acct.innerHTML = `<button class="avatar-btn" data-action="profile" aria-label="${t('profile')}"><span class="avatar sm">${esc(initials(account.user.displayName))}</span><span class="who">${esc(account.user.displayName)}</span></button>`;
+    else if (account.mode === 'user') acct.innerHTML = `${account.user.isAdmin ? '<button class="btn sm admin-btn" data-action="admin">Admin</button>' : ''}<button class="avatar-btn" data-action="profile" aria-label="${t('profile')}"><span class="avatar sm">${esc(initials(account.user.displayName))}</span><span class="who">${esc(account.user.displayName)}</span></button>`;
     else acct.innerHTML = `<button class="btn ghost sm" data-action="profile">${t('profile')}</button>${account.server ? `<button class="btn sm" data-action="toAuth">${t('signIn')}</button>` : ''}`;
     document.getElementById('syncState').hidden = view.screen === 'auth' || view.screen === 'loading';
     setSync(sync.state);
@@ -769,6 +769,7 @@
     else if (view.screen === 'forge') forge();
     else if (view.screen === 'results') results();
     else if (view.screen === 'profile') profile();
+    else if (view.screen === 'admin') DBF.admin.render(app, { lang, api });
   }
 
   function go(screen, extra) {
@@ -800,6 +801,7 @@
     if (!['tab', 'erdZoom', 'erdToggle'].includes(act)) saveDraft();
     if (act === 'home') return go('home');
     if (act === 'profile') return go('profile');
+    if (act === 'admin') return go('admin');
     if (act === 'authMode') return go('auth', { mode: el.dataset.mode });
     if (act === 'toAuth') return go('auth', { mode: 'login' });
     if (act === 'guest') { enterGuest(); return go('home'); }
@@ -807,6 +809,7 @@
       if (sync.timer) await pushProgress(false);
       await api('/api/auth?action=logout', 'POST', {}).catch(() => {});
       enterGuest();
+      DBF.admin.clear();
       return go('auth', { mode: 'login' });
     }
     if (act === 'reset') {

@@ -73,6 +73,32 @@ async function writeDoc(p, obj) {
   await fs.promises.rename(tmp, file);
 }
 
+// Every stored document under a folder, e.g. 'dbforge/users/'.
+async function listDocs(prefix) {
+  if (useBlob()) {
+    const { list } = require('@vercel/blob');
+    const out = [];
+    let cursor;
+    do {
+      const r = await list({ prefix, cursor, limit: 1000 });
+      out.push(...r.blobs.map((b) => b.pathname));
+      cursor = r.hasMore ? r.cursor : null;
+    } while (cursor);
+    return out;
+  }
+  try {
+    const files = await fs.promises.readdir(path.join(DATA_DIR, prefix));
+    return files.filter((f) => f.endsWith('.json')).map((f) => prefix + f);
+  } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  }
+}
+
+/* ---------- admins ---------- */
+// ADMIN_USERNAMES="name1,name2". Register the account first, then add its name here.
+const isAdmin = (username) => String(process.env.ADMIN_USERNAMES || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean).includes(username);
+
 /* ---------- passwords ---------- */
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -200,10 +226,10 @@ function handler(fn) {
   };
 }
 
-const publicUser = (u) => ({ username: u.username, displayName: u.displayName, createdAt: u.createdAt });
+const publicUser = (u) => ({ username: u.username, displayName: u.displayName, createdAt: u.createdAt, isAdmin: isAdmin(u.username) });
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40);
 
 module.exports = {
-  HttpError, docPath, readDoc, writeDoc, hashPassword, verifyPassword, burnTime,
+  HttpError, docPath, readDoc, writeDoc, listDocs, isAdmin, hashPassword, verifyPassword, burnTime,
   setSession, clearSession, currentUser, rateLimit, body, send, handler, publicUser, cleanName
 };

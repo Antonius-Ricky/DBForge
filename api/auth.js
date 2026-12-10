@@ -18,7 +18,8 @@ async function register(req, res) {
   checkPassword(b.password);
   const displayName = L.cleanName(b.displayName) || username;
   const p = L.docPath('users', username);
-  if (await L.readDoc(p)) throw new L.HttpError(409, 'username_taken');
+  // Admin names cannot be signed up, so nobody can claim one that is listed but not yet registered.
+  if (L.isAdmin(username) || (await L.readDoc(p))) throw new L.HttpError(409, 'username_taken');
   const user = {
     username, displayName, password: await L.hashPassword(b.password),
     createdAt: new Date().toISOString(), failed: 0, lockUntil: 0, sessionVersion: 1
