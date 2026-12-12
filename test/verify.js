@@ -3,7 +3,7 @@
 // Run: node test/verify.js
 const path = require('path');
 const root = path.join(__dirname, '..');
-for (const f of ['data', 'engine', 'grader', 'questions/stage1', 'questions/stage2', 'questions/stage3', 'questions/stage4', 'questions/stage5', 'lessons'])
+for (const f of ['data', 'engine', 'grader', 'questions/stage1', 'questions/stage2', 'questions/stage3', 'questions/stage4', 'questions/stage5', 'lessons', 'data-crucible', 'crucible'])
   require(path.join(root, 'js', f + '.js'));
 const initSqlJs = require(path.join(root, 'vendor', 'sql-wasm-inline.js'));
 const { engine, grade, stages } = globalThis.DBF;
@@ -50,7 +50,7 @@ engine.init(initSqlJs).then(() => {
     st.questions.forEach((q) => (counts[q.topic] = (counts[q.topic] || 0) + 1));
     if (st.questions.length !== 20) fail(st.key, `has ${st.questions.length} questions`);
     for (const t in MIX) if (counts[t] !== MIX[t]) fail(st.key, `topic ${t}: ${counts[t] || 0} instead of ${MIX[t]}`);
-    if (st.questions.some((q) => /HAVING/i.test(JSON.stringify(q)))) fail(st.key, 'HAVING is not in the exam');
+    if (st.questions.some((q) => /HAVING/i.test(JSON.stringify(q)))) fail(st.key, 'HAVING is not used in the Anvil');
 
     st.questions.forEach((q, qi) => {
       const where = `${st.key} #${qi + 1} (${q.topic})`;
@@ -117,15 +117,15 @@ engine.init(initSqlJs).then(() => {
     checks++;
     let r;
     try { r = grade(stages[s - 1].questions[n - 1], sql); } catch (e) { return fail(`alternative ${s}.${n}`, 'crashed: ' + e.message); }
-    // Skipping a keyword from the task's (...) list costs a few requirement points, like in the lab; nothing else may differ.
+    // Skipping a keyword from the task's (...) list costs a few requirement points; nothing else may differ.
     const onlyKeywords = r.notes.every((x) => /^The task asks you to use/.test(x.en));
     if (r.score !== 100 && !(onlyKeywords && r.score >= 90)) fail(`alternative ${s}.${n}`, `scores ${r.score}: ${r.notes.map((x) => x.en).join(' | ')}`);
   });
 
-  // Lab-specific behaviour that must give partial credit with a note.
+  // Older-MariaDB behaviour that must give partial credit with a note.
   checks++;
   const combined = grade(stages[2].questions[10], "ALTER TABLE MsCustomer ADD CustomerEmail VARCHAR(50), ADD CONSTRAINT checkCustomerEmail CHECK (CustomerEmail LIKE '%.com');");
-  if (combined.score >= 100 || !combined.notes.some((n) => /two ALTER TABLE/.test(n.en))) fail('lab rule', `combined ADD + ADD CONSTRAINT scored ${combined.score} without the split note`);
+  if (combined.score >= 100 || !combined.notes.some((n) => /two ALTER TABLE/.test(n.en))) fail('split ALTER rule', `combined ADD + ADD CONSTRAINT scored ${combined.score} without the split note`);
 
   // Engine: MariaDB syntax that must work or must be rejected.
   const works = [
@@ -149,7 +149,7 @@ engine.init(initSqlJs).then(() => {
   // Study material: every example runs, every exercise answer scores 100, no HAVING.
   const { lessons, lessonQuestion } = globalThis.DBF;
   lessons.forEach((l) => {
-    if (/HAVING/i.test(JSON.stringify(l))) fail(l.id, 'HAVING is not in the exam');
+    if (/HAVING/i.test(JSON.stringify(l))) fail(l.id, 'HAVING is not used in the Anvil');
     l.examples.forEach((e, i) => {
       checks++;
       try {
@@ -165,6 +165,93 @@ engine.init(initSqlJs).then(() => {
     } catch (err) { fail(`lesson ${l.id} exercise`, err.en || err.message); }
   });
   console.log(`lessons: ${lessons.length} checked`);
+
+  // The Crucible: query references score 100, every shown SQL runs, choices and essays are complete.
+  // HAVING is allowed here on purpose (the "no HAVING" rule is for the Anvil only).
+  const { crucible, datasets } = globalThis.DBF;
+  const cx = crucible.exercises;
+  const bi = (v) => Array.isArray(v) && v.length === 2 && v.every((s) => typeof s === 'string' && s.trim());
+  // Same question shape the Crucible page builds (js/crucible-ui.js, gradeQuestion).
+  const crucibleQ = (e) => ({ topic: e.ordered ? 'order' : 'select', tables: [], keys: (e.keys || []).filter((k) => k !== 'SUBQUERY'), sql: e.sql, ordered: e.ordered, data: e.data });
+  const runOn = (data, sql) => engine.using(datasets[data].tables, () => { const r = engine.run(sql); r.db.close(); return r.result; });
+  const crucibleMistakes = (e) => {
+    const s = flat(e.sql), out = [];
+    const add = (label, sql) => { if (sql !== s) out.push([label, sql]); };
+    if (e.ordered) add('no ORDER BY', s.replace(/ ORDER BY [^;]*$/, ''));
+    add('INNER instead of LEFT JOIN', s.replace(/ LEFT JOIN /g, ' JOIN '));
+    add('no HAVING', s.replace(/ HAVING [^;]*?(?= ORDER BY |;|$)/, ''));
+    add('COUNT without DISTINCT', s.replace(/COUNT\(DISTINCT /, 'COUNT('));
+    add('syntax error', s.replace(/^(\w+)/, '$1X'));
+    return out;
+  };
+
+  Object.values(cx).forEach((e) => {
+    const where = `crucible ${e.id}`;
+    checks++;
+    if (!['query', 'choice', 'essay'].includes(e.kind)) return fail(where, `unknown kind ${e.kind}`);
+    if (e.kind === 'query') {
+      if (!bi(e.task) || !bi(e.explain)) fail(where, 'missing task or explain text');
+      if (!e.hints || e.hints.length < 2 || !e.hints.every(bi)) fail(where, 'needs 2+ hints in EN and ID');
+      if (!datasets[e.data]) return fail(where, `unknown dataset ${e.data}`);
+      let r;
+      try { r = grade(crucibleQ(e), e.sql); } catch (err) { return fail(where, 'reference crashed: ' + (err.en || err.message)); }
+      if (r.score !== 100) return fail(where, `reference scores ${r.score}: ${r.notes.map((n) => n.en).join(' | ')}`);
+      if (!r.expected || !r.expected.rows.length) fail(where, 'empty result');
+      crucibleMistakes(e).forEach(([label, sql]) => {
+        let s;
+        try { s = grade(crucibleQ(e), sql).score; } catch (err) { return fail(where, `grader crashed on "${label}": ${err.message}`); }
+        if (s >= 100) fail(where, `mistake "${label}" still scores 100: ${sql}`);
+      });
+    } else if (e.kind === 'choice') {
+      if (!bi(e.q) || !bi(e.explain)) fail(where, 'missing question or explain text');
+      if (!e.options || e.options.length < 2 || !e.options.every(bi)) fail(where, 'options must be [EN, ID] pairs');
+      if (!Number.isInteger(e.answer) || e.answer < 0 || e.answer >= e.options.length) fail(where, `answer index ${e.answer} is not valid`);
+    } else {
+      if (!bi(e.q) || !bi(e.model)) fail(where, 'missing question or model answer');
+      if (!['short', 'long'].includes(e.size)) fail(where, `size ${e.size}`);
+      if (!e.keys || e.keys.length < 3) fail(where, 'needs 3+ key points');
+      (e.keys || []).forEach((k, i) => {
+        if (!bi(k.text) || !k.match || !k.match.length) return fail(where, `key point ${i + 1} incomplete`);
+        k.match.forEach((m) => { try { new RegExp(m, 'i'); } catch (err) { fail(where, `key point ${i + 1} bad pattern ${m}`); } });
+        // The model answer must earn every key point (both languages).
+        e.model.forEach((txt, li) => { if (!k.match.some((m) => new RegExp(m, 'i').test(txt))) fail(where, `model answer [${li ? 'ID' : 'EN'}] misses key point ${i + 1}`); });
+      });
+    }
+  });
+
+  // Topic pages: exercises exist, every run / callrun / viz SQL executes.
+  const VIZ_SQL = ['rows', 'result', 'inner', 'final', 'trace'];
+  crucible.topics.forEach((tp) => {
+    const where = `crucible topic ${tp.id}`;
+    checks++;
+    if (!bi(tp.name) || !bi(tp.tagline)) fail(where, 'missing name or tagline');
+    tp.exercises.forEach((id) => { if (!cx[id]) fail(where, `unknown exercise ${id}`); });
+    tp.blocks.forEach((b, bi2) => {
+      const sqls = [];
+      if (b.t === 'run' || b.t === 'callrun') sqls.push(b.sql);
+      if (b.t === 'viz' && b.data) {
+        if (b.sql) sqls.push(b.sql);
+        VIZ_SQL.forEach((f) => b[f] && sqls.push(b[f]));
+        (b.steps || []).forEach((s) => s.count && sqls.push(s.count));
+        (b.modes || []).forEach((m) => sqls.push(m.sql));
+      }
+      if (['run', 'callrun', 'viz'].includes(b.t) && sqls.length && !datasets[b.data]) return fail(where, `block ${bi2 + 1}: unknown dataset ${b.data}`);
+      sqls.forEach((sql) => {
+        checks++;
+        try {
+          const res = runOn(b.data, sql);
+          if (!res) fail(where, `block ${bi2 + 1} returned no result: ${flat(sql)}`);
+        } catch (err) { fail(where, `block ${bi2 + 1} fails: ${err.en || err.message} -- ${flat(sql)}`); }
+      });
+    });
+  });
+
+  // Trial by Fire pools are large enough for 4 short + 2 long essays and 3 + 3 queries.
+  checks++;
+  const T = crucible.test;
+  if (T.shortEssays.length < 4 || T.longEssays.length < 2 || T.queries.company.length < 3 || T.queries.store.length < 3) fail('trial', 'a question pool is too small');
+  if (/\b(lab|praktikum|exam|ujian|uts|uas)\b/i.test(JSON.stringify(crucible))) fail('crucible', 'mentions a class, exam or lab');
+  console.log(`crucible: ${Object.keys(cx).length} exercises, ${crucible.topics.length} topics checked`);
 
   // Cascade: deleting a header removes its details.
   checks++;

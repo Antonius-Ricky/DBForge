@@ -284,5 +284,6 @@
     }
   }
 
-  DBF.grade = grade;
+  // q.data names another sample database from DBF.datasets (e.g. 'company').
+  DBF.grade = (q, sql) => (q.data ? engine.using(DBF.datasets[q.data].tables, () => grade(q, sql)) : grade(q, sql));
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -155,15 +155,15 @@ LIMIT 3;`,
 ALTER TABLE MsCustomer ADD CONSTRAINT checkCustomerEmail CHECK (CustomerEmail LIKE '%.com');`,
       hints: [['Two ALTER TABLE statements: first ADD the column, then ADD CONSTRAINT ... CHECK.', 'Dua perintah ALTER TABLE: ADD kolom dulu, lalu ADD CONSTRAINT ... CHECK.'],
         ["\"Ends with '.com'\" is LIKE '%.com'.", "\"Diakhiri '.com'\" adalah LIKE '%.com'."]],
-      explain: ["Writing both in one statement (ADD ..., ADD CONSTRAINT ...) is not run together by the lab's older MariaDB, so split them.",
-        'Menulis keduanya dalam satu perintah (ADD ..., ADD CONSTRAINT ...) tidak dijalankan bersamaan oleh MariaDB versi lama di lab, jadi pisahkan.']
+      explain: ["Writing both in one statement (ADD ..., ADD CONSTRAINT ...) is not run together by older MariaDB versions, so split them.",
+        'Menulis keduanya dalam satu perintah (ADD ..., ADD CONSTRAINT ...) tidak dijalankan bersamaan oleh MariaDB versi lama, jadi pisahkan.']
     },
     {
       topic: 'alter', tables: ['MsStaff'], keys: ['ALTER TABLE', 'CHANGE'],
       task: ['Rename the StaffPhone column on the MsStaff table to StaffPhoneNumber with VARCHAR(15) data type.', 'Ganti nama kolom StaffPhone pada tabel MsStaff menjadi StaffPhoneNumber dengan tipe data VARCHAR(15).'],
       sql: 'ALTER TABLE MsStaff CHANGE StaffPhone StaffPhoneNumber VARCHAR(15);',
       hints: [['CHANGE old_name new_name data_type renames a column.', 'CHANGE nama_lama nama_baru tipe_data mengganti nama kolom.'], ['ALTER TABLE MsStaff CHANGE StaffPhone StaffPhoneNumber VARCHAR(15);', 'ALTER TABLE MsStaff CHANGE StaffPhone StaffPhoneNumber VARCHAR(15);']],
-      explain: ['The older MariaDB in the lab has no RENAME COLUMN, so use CHANGE, which also needs the data type.', 'MariaDB versi lama di lab tidak punya RENAME COLUMN, jadi gunakan CHANGE yang juga butuh tipe data.']
+      explain: ['Older MariaDB versions have no RENAME COLUMN, so use CHANGE, which also needs the data type.', 'MariaDB versi lama tidak punya RENAME COLUMN, jadi gunakan CHANGE yang juga butuh tipe data.']
     },
     {
       topic: 'view', tables: ['MsCustomer'], keys: ['CREATE VIEW', 'UPPER', 'LEFT', 'LOCATE', 'LIKE'],

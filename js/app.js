@@ -61,10 +61,11 @@
     replay: ['Forge again', 'Tempa ulang'], nextStage: ['Next stage', 'Stage berikutnya'], backMap: ['Back to map', 'Kembali ke peta'],
     unanswered: ['{n} question(s) not answered yet count as 0. Finish anyway?', '{n} soal yang belum dijawab dihitung 0. Tetap selesaikan?'],
     reset: ['Reset progress', 'Reset progres'], resetAsk: ['Delete all progress and ranks?', 'Hapus semua progres dan rank?'],
-    foot: ['Graded in your browser: SQLite set up to behave like the older MariaDB used in the lab. Rare syntax may behave differently from real MariaDB.',
-      'Dinilai di browser: SQLite yang dibuat berperilaku seperti MariaDB versi lama di lab. Sintaks yang jarang dipakai bisa berbeda dari MariaDB asli.'],
+    foot: ['Graded in your browser: SQLite set up to behave like older MariaDB versions. Rare syntax may behave differently from real MariaDB.',
+      'Dinilai di browser: SQLite yang dibuat berperilaku seperti MariaDB versi lama. Sintaks yang jarang dipakai bisa berbeda dari MariaDB asli.'],
     erdHint: ['click to enlarge', 'klik untuk memperbesar'], hide: ['Hide', 'Sembunyikan'], show: ['Show', 'Tampilkan'], close: ['Close', 'Tutup'],
-    study: ['Study', 'Materi'],
+    study: ['Study', 'Materi'], anvil: ['The Anvil', 'The Anvil'], crucible: ['The Crucible', 'The Crucible'],
+    crucibleDone: ['Crucible questions done', 'Soal Crucible selesai'], bestTrial: ['Best Trial by Fire', 'Trial by Fire terbaik'],
     // account
     signIn: ['Sign in', 'Masuk'], signUp: ['Create account', 'Buat akun'], username: ['Username', 'Username'], password: ['Password', 'Kata sandi'],
     displayName: ['Display name', 'Nama tampilan'], guest: ['Continue as guest', 'Lanjut sebagai tamu'],
@@ -109,11 +110,11 @@
   let view = { screen: 'loading' };
   const sync = { state: 'local', timer: null, last: 0 };
 
-  function blankStore() { return { v: 2, updatedAt: 0, progress: {}, activity: [], stats: { attempts: 0, hints: 0 } }; }
+  function blankStore() { return { v: 2, updatedAt: 0, progress: {}, activity: [], stats: { attempts: 0, hints: 0 }, crucible: { ex: {}, trials: [] } }; }
   function normalize(s) {
     const b = blankStore();
     if (!s || typeof s !== 'object') return b;
-    return { ...b, ...s, progress: s.progress || {}, activity: Array.isArray(s.activity) ? s.activity : [], stats: { ...b.stats, ...(s.stats || {}) } };
+    return { ...b, ...s, progress: s.progress || {}, activity: Array.isArray(s.activity) ? s.activity : [], stats: { ...b.stats, ...(s.stats || {}) }, crucible: { ex: {}, trials: [], ...(s.crucible || {}) } };
   }
   const storageKey = () => (account.mode === 'user' ? KEY_USER(account.user.username) : KEY_GUEST);
   function readLocal(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -404,6 +405,7 @@
     app.innerHTML = `<section class="fade-in">
       <div class="hero">
         <div>
+          <span class="eyebrow">${t('anvil')}</span>
           <h1>${t('heroTitle')}</h1>
           <p>${t('heroText')}</p>
           <div class="hero-actions">
@@ -783,6 +785,10 @@
         ${user ? `<button class="btn ghost" data-action="logout">${t('signOut')}</button>` : account.server ? `<button class="btn primary" data-action="toAuth">${t('signIn')}</button>` : ''}
       </div>
       <div class="tiles">${tiles}</div>
+      <div class="tiles">
+        <div class="tile"><b>${Object.keys(store.crucible.ex).length}<small>/ ${Object.keys(DBF.crucible.exercises).length}</small></b><span>${t('crucibleDone')}</span></div>
+        <div class="tile"><b>${store.crucible.trials.length ? Math.max(...store.crucible.trials.map((x) => x.total)) : '–'}<small>/ 100</small></b><span>${t('bestTrial')}</span></div>
+      </div>
       <div class="profile-grid">
         <div class="panel pcard">
           <h2>${t('stageProgress')}</h2><p class="muted small">${t('stageNote', { pass: PASS })}</p>
@@ -813,9 +819,10 @@
     if (view.screen === 'auth' || view.screen === 'loading') acct.innerHTML = '';
     else if (account.mode === 'user') acct.innerHTML = `${account.user.isAdmin ? '<button class="btn sm admin-btn" data-action="admin">Admin</button>' : ''}<button class="avatar-btn" data-action="profile" aria-label="${t('profile')}"><span class="avatar sm">${esc(initials(account.user.displayName))}</span><span class="who">${esc(account.user.displayName)}</span></button>`;
     else acct.innerHTML = `<button class="btn ghost sm" data-action="profile">${t('profile')}</button>${account.server ? `<button class="btn sm" data-action="toAuth">${t('signIn')}</button>` : ''}`;
-    const study = document.getElementById('studyNav');
-    study.hidden = view.screen === 'auth' || view.screen === 'loading';
-    study.textContent = t('study');
+    const nav = document.getElementById('sectionNav');
+    nav.hidden = view.screen === 'auth' || view.screen === 'loading';
+    const inCrucible = view.screen === 'crucible';
+    nav.innerHTML = `<button data-action="home" class="${inCrucible || view.screen === 'admin' ? '' : 'on'}">${t('anvil')}</button><button data-action="crucible" class="${inCrucible ? 'on' : ''}">${t('crucible')}</button>`;
     document.getElementById('syncState').hidden = view.screen === 'auth' || view.screen === 'loading';
     setSync(sync.state);
     document.getElementById('foot').textContent = t('foot');
@@ -828,6 +835,7 @@
     else if (view.screen === 'forge') forge();
     else if (view.screen === 'results') results();
     else if (view.screen === 'profile') profile();
+    else if (view.screen === 'crucible') DBF.crucibleUI.render(app, { lang, data: store.crucible, save, toast });
     else if (view.screen === 'study') DBF.study.render(app, {
       lang,
       get done() { return store.lessons || []; },
@@ -871,6 +879,7 @@
     if (act === 'home') return go('home');
     if (act === 'profile') return go('profile');
     if (act === 'study') { DBF.study.home(); return go('study'); }
+    if (act === 'crucible') { DBF.crucibleUI.home(); return go('crucible'); }
     if (act === 'admin') return go('admin');
     if (act === 'authMode') return go('auth', { mode: el.dataset.mode });
     if (act === 'toAuth') return go('auth', { mode: 'login' });

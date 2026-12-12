@@ -4,6 +4,14 @@
 (function (g) {
   const DBF = (g.DBF = g.DBF || {});
   let SQL = null;
+  // Which sample database queries run on. Default: DBF.tables; engine.using() switches it for one call.
+  let ACTIVE = null;
+  const TABLES = () => ACTIVE || DBF.tables;
+  function using(tables, fn) {
+    const before = ACTIVE;
+    ACTIVE = tables || null;
+    try { return fn(); } finally { ACTIVE = before; }
+  }
 
   class SqlError extends Error {
     constructor(en, id) { super(en); this.en = en; this.id = id || en; }
@@ -270,7 +278,9 @@
     const end = findTop(toks, (t) => ['GROUP', 'ORDER', 'HAVING', 'LIMIT', 'UNION'].includes(up(t)), where);
     toks.slice(where + 1, end < 0 ? undefined : end).forEach((t, i, arr) => {
       const n = nameOf(t).toLowerCase();
-      if (isName(t) && aliases.has(n) && !columns.has(n) && !(arr[i - 1] && arr[i - 1].v === '.') && !(arr[i + 1] && arr[i + 1].v === '('))
+      // A name right after FROM / JOIN / AS inside a subquery is a table or its alias, not a SELECT alias.
+      const tableRef = ['FROM', 'JOIN', 'AS'].includes(up(arr[i - 1])) || (arr[i - 1] && isName(arr[i - 1]) && ['FROM', 'JOIN'].includes(up(arr[i - 2])));
+      if (isName(t) && !tableRef && aliases.has(n) && !columns.has(n) && !(arr[i - 1] && arr[i - 1].v === '.') && !(arr[i + 1] && arr[i + 1].v === '('))
         throw E(`Unknown column '${nameOf(t)}' in WHERE. MariaDB cannot use a SELECT alias in WHERE: repeat the expression (or use HAVING).`,
           `Kolom '${nameOf(t)}' tidak dikenal di WHERE. MariaDB tidak bisa memakai alias SELECT di WHERE: tulis ulang ekspresinya (atau pakai HAVING).`);
     });
@@ -306,7 +316,7 @@
 
   function initialMeta() {
     const meta = {};
-    Object.entries(DBF.tables).forEach(([name, tb]) => {
+    Object.entries(TABLES()).forEach(([name, tb]) => {
       const constraints = [];
       if (tb.pk) constraints.push({ kind: 'pk', name: 'PRIMARY', cols: tb.pk.slice() });
       (tb.fks || []).forEach(([n, cols, ref, refCols, onDelete, onUpdate]) => constraints.push({ kind: 'fk', name: n, cols: cols.slice(), ref, refCols: refCols.slice(), onDelete: onDelete || 'RESTRICT', onUpdate: onUpdate || 'RESTRICT' }));
@@ -652,8 +662,8 @@
       return rebuild(db, tb, oldName, copy);
     }
     if (act === 'RENAME') {
-      if (up(rest[0]) === 'COLUMN') throw E('RENAME COLUMN is not supported by the older MariaDB in the lab. Use CHANGE old_name new_name data_type.',
-        'RENAME COLUMN tidak didukung MariaDB versi lama di lab. Gunakan CHANGE nama_lama nama_baru tipe_data.');
+      if (up(rest[0]) === 'COLUMN') throw E('RENAME COLUMN is not supported by older MariaDB versions. Use CHANGE old_name new_name data_type.',
+        'RENAME COLUMN tidak didukung MariaDB versi lama. Gunakan CHANGE nama_lama nama_baru tipe_data.');
       const n = nameOf(rest[['TO', 'AS'].includes(up(rest[0])) ? 1 : 0]);
       if (findTable(meta, n)) throw E(`Table '${n}' already exists.`, `Tabel '${n}' sudah ada.`);
       db.run(`ALTER TABLE ${q(tb.name)} RENAME TO ${q(n)}`);
@@ -835,8 +845,8 @@
       if (as < 0 || !['SELECT', '('].includes(up(toks[as + 1]))) throw E('CREATE VIEW needs AS before the SELECT.', 'CREATE VIEW butuh AS sebelum SELECT.');
       const body = toks.slice(as + 1);
       if (body.some((t, k) => ['FROM', 'JOIN'].includes(up(t)) && body[k + 1] && body[k + 1].v === '(' && up(body[k + 2]) === 'SELECT'))
-        throw E("The older MariaDB in the lab doesn't allow a subquery in the FROM clause of a view. Use a subquery in WHERE/HAVING instead.",
-          'MariaDB versi lama di lab tidak mengizinkan subquery di FROM pada view. Pakai subquery di WHERE/HAVING.');
+        throw E("Older MariaDB versions don't allow a subquery in the FROM clause of a view. Use a subquery in WHERE/HAVING instead.",
+          'MariaDB versi lama tidak mengizinkan subquery di FROM pada view. Pakai subquery di WHERE/HAVING.');
       const exists = db.exec(`SELECT 1 FROM sqlite_master WHERE type IN ('view','table') AND name = '${name.replace(/'/g, "''")}' COLLATE NOCASE`).length;
       if (exists && !replace) throw E(`Table '${name}' already exists.`, `Tabel '${name}' sudah ada.`);
       if (exists) db.run(`DROP VIEW ${q(name)}`);
@@ -986,7 +996,7 @@
     const db = new SQL.Database();
     const meta = initialMeta();
     Object.values(meta).forEach((tb) => {
-      const data = DBF.tables[tb.name];
+      const data = TABLES()[tb.name];
       rebuildEmpty(db, tb);
       const st = db.prepare(`INSERT INTO ${q(tb.name)} VALUES (${tb.columns.map(() => '?').join(',')})`);
       data.rows.forEach((r) => st.run(r));
@@ -1004,8 +1014,8 @@
   }
 
   const WARN = {
-    combined: ['The lab’s older MariaDB does not run ADD column and ADD CONSTRAINT together in one ALTER TABLE. Split them into two ALTER TABLE statements.',
-      'MariaDB versi lama di lab tidak menjalankan ADD kolom dan ADD CONSTRAINT bersamaan dalam satu ALTER TABLE. Pisahkan menjadi dua perintah ALTER TABLE.'],
+    combined: ['Older MariaDB versions do not run ADD column and ADD CONSTRAINT together in one ALTER TABLE. Split them into two ALTER TABLE statements.',
+      'MariaDB versi lama tidak menjalankan ADD kolom dan ADD CONSTRAINT bersamaan dalam satu ALTER TABLE. Pisahkan menjadi dua perintah ALTER TABLE.'],
     plus: ['In MariaDB, + only adds numbers (\'a\' + \'b\' is 0). Join text with CONCAT().', 'Di MariaDB, + hanya menjumlahkan angka (\'a\' + \'b\' hasilnya 0). Gabungkan teks dengan CONCAT().'],
     pipes: ['In MariaDB, || means OR, not joining text. Use CONCAT().', 'Di MariaDB, || berarti OR, bukan menggabungkan teks. Gunakan CONCAT().'],
     inlineRef: ['MariaDB ignores REFERENCES written inside a column definition. Add the foreign key with ADD CONSTRAINT name FOREIGN KEY (...) REFERENCES ...',
@@ -1062,8 +1072,8 @@
       registerFunctions(db);
       const cols = table.columns;
       db.run(`CREATE TABLE ${q(table.name)} (${cols.map((c) => q(c.name) + (isText(c.type) ? ' TEXT COLLATE NOCASE' : '')).join(', ')})`);
-      const base = (DBF.tables[table.name] && DBF.tables[table.name].rows[0]) || [];
-      const origCols = DBF.tables[table.name] ? DBF.tables[table.name].columns.map((c) => c[0].toLowerCase()) : [];
+      const base = (TABLES()[table.name] && TABLES()[table.name].rows[0]) || [];
+      const origCols = TABLES()[table.name] ? TABLES()[table.name].columns.map((c) => c[0].toLowerCase()) : [];
       const row0 = cols.map((c) => { const k = origCols.indexOf(c.name.toLowerCase()); return k >= 0 ? base[k] : null; });
       const values = new Set([0, 1, -1, '', 'a', 'abc', 'test@mail.com', 'Male', 'Female', '2000-01-01', '2030-01-01']);
       const text = exprA + ' ' + exprB;
@@ -1092,7 +1102,7 @@
   const schema = (meta) => JSON.parse(JSON.stringify(meta));
 
   DBF.engine = {
-    SqlError, run, query, schema, sameCheck, normType, WARN, initialMeta,
+    SqlError, run, query, schema, sameCheck, normType, WARN, initialMeta, using,
     init: (initSqlJs) => initSqlJs().then((s) => { SQL = s; })
   };
 })(typeof window !== 'undefined' ? window : globalThis);

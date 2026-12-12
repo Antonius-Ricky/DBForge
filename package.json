@@ -2,7 +2,7 @@
   "name": "dbforge",
   "version": "2.0.0",
   "private": true,
-  "description": "MariaDB SQL practice for COMP6799 Database Technology",
+  "description": "MariaDB SQL practice",
   "scripts": {
     "dev": "node dev-server.js",
     "test": "node test/verify.js"

@@ -78,7 +78,7 @@
       syntax: 'ALTER TABLE table_name ADD column_name data_type;\nALTER TABLE table_name MODIFY column_name new_type;\nALTER TABLE table_name CHANGE old_name new_name data_type;\nALTER TABLE table_name DROP COLUMN column_name;\nALTER TABLE table_name ADD CONSTRAINT name CHECK (condition);',
       points: [['VARCHAR always needs a length, e.g. VARCHAR(50).', 'VARCHAR selalu butuh panjang, contoh VARCHAR(50).'],
         ['MariaDB changes a type with MODIFY (not ALTER COLUMN).', 'MariaDB mengubah tipe dengan MODIFY (bukan ALTER COLUMN).'],
-        ['In the lab, add a new column and its constraint in two separate statements.', 'Di lab, tambah kolom baru dan constraint-nya dalam dua perintah terpisah.'],
+        ['Add a new column and its constraint in two separate statements (older MariaDB versions need this).', 'Tambah kolom baru dan constraint-nya dalam dua perintah terpisah (MariaDB versi lama membutuhkannya).'],
         ['End every statement with ;', 'Akhiri setiap perintah dengan ;']],
       examples: [
         ex('Add a column', 'Tambah kolom', 'Existing rows get NULL.', 'Baris lama berisi NULL.', 'ALTER TABLE MsCustomer ADD CustomerEmail VARCHAR(50);'),

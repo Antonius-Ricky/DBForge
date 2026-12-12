@@ -152,8 +152,8 @@ LIMIT 3;`,
 ALTER TABLE MsCustomer ADD CONSTRAINT CheckCustomerPoint CHECK (CustomerPoint BETWEEN 0 AND 1000);`,
       hints: [['Use two separate ALTER TABLE statements: first the column, then the constraint.', 'Gunakan dua perintah ALTER TABLE terpisah: kolom dulu, lalu constraint.'],
         ['ALTER TABLE MsCustomer ADD CONSTRAINT CheckCustomerPoint CHECK (CustomerPoint BETWEEN 0 AND 1000);', 'ALTER TABLE MsCustomer ADD CONSTRAINT CheckCustomerPoint CHECK (CustomerPoint BETWEEN 0 AND 1000);']],
-      explain: ["The lab's older MariaDB does not run ADD column and ADD CONSTRAINT together in one statement, so split them and end each with ;",
-        'MariaDB versi lama di lab tidak menjalankan ADD kolom dan ADD CONSTRAINT sekaligus dalam satu perintah, jadi pisahkan dan akhiri masing-masing dengan ;']
+      explain: ["Older MariaDB versions does not run ADD column and ADD CONSTRAINT together in one statement, so split them and end each with ;",
+        'MariaDB versi lama tidak menjalankan ADD kolom dan ADD CONSTRAINT sekaligus dalam satu perintah, jadi pisahkan dan akhiri masing-masing dengan ;']
     },
     {
       topic: 'view', tables: ['MsCustomer'], keys: ['CREATE VIEW', 'IS NULL'],

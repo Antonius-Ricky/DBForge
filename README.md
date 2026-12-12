@@ -1,11 +1,9 @@
 # DBForge
 
-<<<<<<< HEAD
-MariaDB SQL practice for: 5 stages × 20 lab-style questions on the lab ERD
-(MsCustomer, MsStaff, MsWallet, TransactionHeader, TransactionDetail), graded out of 100 in the browser.
-=======
-SQL practice: 5 stages × 20 questions, SQL Server syntax, graded out of 100 in the browser.
->>>>>>> e88e842d01517c6911a2d13e091a189de679acde
+MariaDB SQL practice in two sections:
+- **The Anvil:** 5 stages × 20 questions on a wallet-shop database
+  (MsCustomer, MsStaff, MsWallet, TransactionHeader, TransactionDetail), graded out of 100 in the browser, plus study material.
+- **The Crucible:** in-depth topics with visual explanations, exercises, and a full practice test.
 
 ## Run locally
 - **Quick, no account:** double-click `index.html`. You play as a guest and progress stays in this browser.
@@ -46,12 +44,29 @@ so treat them as practice data, not as proof of marks.
 ## Playing
 - **Ctrl+Enter**: strike (grade). **Ctrl+Shift+Enter**: test run without grading.
 - Each hint costs 5 points. After you open the model answer, retries no longer change that question's score.
-- A stage score of 70+ unlocks the next stage. No question uses HAVING; the lab practice questions are in stages 3 and 4.
+- A stage score of 70+ unlocks the next stage. No Anvil question uses HAVING.
 - The profile page shows stage bests, run history, topic mastery and recent answers.
 
 ## Study material
 The **Study** button opens 13 topics: the 7 main query types plus LIKE, IN, JOIN, text functions, date and number functions, and GROUP BY.
 Each has an explanation, syntax, examples from easy to hard with their real results, and one exercise. Content is in `js/lessons.js`.
+
+## The Crucible
+Switch sections with **The Anvil / The Crucible** in the top bar. The Crucible has 8 topics: complex joins, aggregate functions,
+subqueries, stored procedures, stored functions, triggers, transaction management, and indexes. Each topic page explains the idea
+with worked examples run on real sample data, plus interactive visuals: INNER vs LEFT JOIN links, GROUP BY colouring, the order a
+query runs in, subquery steps, a correlated-subquery trace, a trigger timeline, a money-transfer simulator with power failure, and an index lookup.
+
+Each topic ends with practice questions:
+- **Case-study queries** are graded like the Anvil, with your result compared row by row against the expected output.
+- **Multiple choice** shows the right answer and why.
+- **Theory essays** are scored by key points found in your answer. The score is an estimate: tick or untick the key points to match
+  what you really covered, then compare with the model answer.
+
+**Trial by Fire** is a full practice test drawn at random from the topics: Theory 40% (4 short essays × 5 points, 2 long essays × 10 points)
+and Case study 60% (6 queries × 10 points). Answers are checked when you submit; the last 20 results are kept with your progress.
+The Crucible uses two sample databases: a company (Employee, Department, Dept_Locations, Project, Works_On, Dependent) and a store
+(Customers, Products, Orders). HAVING is used here on purpose.
 
 ## Scoring (per question)
 | Part | Points |
@@ -61,17 +76,18 @@ Each has an explanation, syntax, examples from easy to hard with their real resu
 | Right rows or final table state | 40 |
 | Requirements: column names, view/constraint names, UNION vs UNION ALL, ORDER BY, the keywords listed in `(…)` | 15 |
 
-Writing ADD column and ADD CONSTRAINT in one ALTER TABLE is marked as half done, because the lab's older MariaDB does not run them together.
+Writing ADD column and ADD CONSTRAINT in one ALTER TABLE is marked as half done, because older MariaDB versions do not run them together.
 
 ## MariaDB emulation
-The engine is SQLite (sql.js) adjusted to behave like the older MariaDB in the lab. It covers LIMIT, CONCAT, REPLACE, LIKE without case sensitivity, date functions
+The engine is SQLite (sql.js) adjusted to behave like older MariaDB versions. It covers LIMIT, CONCAT, REPLACE, LIKE without case sensitivity, date functions
 (YEAR, MONTHNAME, QUARTER, DATE_FORMAT, DATE_ADD, TIMESTAMPDIFF…), `/` giving decimals, backticks, multi-table UPDATE/DELETE with JOIN, and
 ALTER TABLE ADD / MODIFY / CHANGE / DROP / ADD CONSTRAINT (CHECK, FOREIGN KEY with ON DELETE CASCADE). It also rejects what MariaDB rejects:
 TOP, `DELETE table WHERE` without FROM, ALTER COLUMN type changes, RENAME COLUMN, aliases in WHERE, derived tables without an alias, error 1093, missing `;`.
 Unusual syntax may still behave differently from real MariaDB.
 
 ## Files
-- `js/questions/stage1.js` … `stage5.js`: questions (`[English, Indonesian]` text, `keys` = the exam keyword list)
-- `js/data.js`: sample data · `js/engine.js`: MariaDB emulation · `js/grader.js`: scoring · `js/app.js`: UI
+- `js/questions/stage1.js` … `stage5.js`: questions (`[English, Indonesian]` text, `keys` = the keyword list shown after the task)
+- `js/data.js`: Anvil sample data · `js/data-crucible.js`: Crucible sample data · `js/engine.js`: MariaDB emulation · `js/grader.js`: scoring · `js/app.js`: UI
+- `js/crucible.js`: Crucible topics, exercises and the Trial by Fire pools · `js/crucible-ui.js`: Crucible pages and visuals
 - `api/`: Vercel functions (`auth.js`, `user.js`, shared `_lib.js`) · `dev-server.js`: local server
-- `test/verify.js`: `npm test` checks every model answer scores 100, common mistakes score less, and alternative answers are accepted
+- `test/verify.js`: `npm test` checks every model answer scores 100, common mistakes score less, and alternative answers are accepted; for the Crucible, every query reference scores 100, every example and visual runs, and every model essay earns all its key points
