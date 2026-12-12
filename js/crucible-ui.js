@@ -1,7 +1,7 @@
 // The Crucible: topic pages with visual explanations, exercises, and the "Trial by Fire" practice test.
 (function () {
   const C = DBF.crucible;
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const GROUP_COLORS = ['#ff9b52', '#6fb7ff', '#7fd88f', '#c79bff', '#ffcc4d', '#ff7aa2'];
 
   const T = {
@@ -40,6 +40,16 @@
     reads: ['{n} rows read', '{n} baris dibaca'], seekSteps: ['3 small steps, then 1 row read', '3 langkah kecil, lalu 1 baris dibaca'],
     app: ['Application', 'Aplikasi'], db: ['Database', 'Database'], body: ['Procedure body', 'Isi procedure'], fbody: ['Function body', 'Isi function'],
     sendCall: ['sends one CALL', 'mengirim satu CALL'], outs: ['Result sets and OUT parameters come back', 'Result set dan parameter OUT dikembalikan'],
+    schedLabel: ['Schedule (type your own: R1(A) W2(B) …)', 'Schedule (ketik sendiri: R1(A) W2(B) …)'], schedCheck: ['Check', 'Periksa'],
+    schedBad: ['Write operations like R1(A) or W2(B), separated by spaces.', 'Tulis operasi seperti R1(A) atau W2(B), dipisah spasi.'],
+    timeline: ['Timeline', 'Urutan waktu'], conflicts: ['Conflicting pairs', 'Pasangan konflik'], noConflict: ['No conflicting pairs.', 'Tidak ada pasangan konflik.'],
+    depGraph: ['Dependency graph', 'Dependency graph'], first: ['{a} first', '{a} duluan'],
+    serialOk: ['Conflict serializable: no cycle. Same result as the serial order {o}.', 'Conflict serializable: tidak ada siklus. Hasilnya sama dengan urutan serial {o}.'],
+    serialNo: ['Not conflict serializable: the graph has the cycle {c}.', 'Tidak conflict serializable: graph memiliki siklus {c}.'],
+    locksHeld: ['locks held', 'lock dipegang'], time: ['time', 'waktu'], growing: ['growing', 'growing'], shrinking: ['shrinking', 'shrinking'],
+    lockPoint: ['lock point', 'lock point'], commitAll: ['COMMIT: release all', 'COMMIT: lepas semua'],
+    p2pl: ['2PL: locks may be released before COMMIT, but no new lock after the first release.', '2PL: lock boleh dilepas sebelum COMMIT, tetapi tidak boleh ada lock baru setelah pelepasan pertama.'],
+    pStrict: ['Strict 2PL: every lock is held until COMMIT or ROLLBACK, so nobody reads uncommitted data.', 'Strict 2PL: semua lock ditahan sampai COMMIT atau ROLLBACK, jadi tidak ada yang membaca data yang belum di-commit.'],
     perRow: ['called once for every row', 'dipanggil sekali untuk setiap baris'], oneValue: ['returns one value → becomes a column', 'mengembalikan satu nilai → menjadi kolom']
   };
 
@@ -123,18 +133,27 @@
     const left = m.name.startsWith('LEFT'), right = m.name.startsWith('RIGHT');
     const lMatch = Lr.map((l) => Rr.some((r) => l.key !== null && l.key === r.key));
     const rMatch = Rr.map((r) => Lr.some((l) => l.key !== null && l.key === r.key));
-    const box = (rows, x, matched, keep, label) => `<text class="jv-head" x="${x + 8}" y="20">${esc(label)}</text>` + rows.map((r, i) => {
-      const y = TOP + i * H, kept = matched[i] || keep;
-      return `<rect class="jv-row ${matched[i] ? 'hit' : keep ? 'null' : 'off'}" x="${x}" y="${y}" width="${W}" height="${H - 4}" rx="5"/>
-        <text class="jv-text ${kept ? '' : 'dim'}" x="${x + 8}" y="${y + 15}">${esc(r.text)}</text>${!matched[i] && keep ? `<text class="jv-tag" x="${x + W - 8}" y="${y + 15}" text-anchor="end">→ NULL</text>` : ''}`;
+    // One colour per join key, so every line can be followed from its left row to the right rows it reaches.
+    const keys = [...new Set(Lr.filter((l, i) => lMatch[i]).map((l) => l.key))];
+    const color = (k) => GROUP_COLORS[keys.indexOf(k) % GROUP_COLORS.length];
+    const row = (r, i, x, matched, keep) => {
+      const y = TOP + i * H, kept = matched || keep, c = matched ? color(r.key) : null;
+      return `<rect class="jv-row ${matched ? 'hit' : keep ? 'null' : 'off'}" x="${x}" y="${y}" width="${W}" height="${H - 4}" rx="5"${c ? ` style="stroke:${c}"` : ''}/>
+        ${c ? `<rect x="${x}" y="${y}" width="5" height="${H - 4}" rx="2" fill="${c}"/>` : ''}
+        <text class="jv-text ${kept ? '' : 'dim'}" x="${x + 12}" y="${y + 15}">${esc(r.text)}</text>${!matched && keep ? `<text class="jv-tag" x="${x + W - 8}" y="${y + 15}" text-anchor="end">→ NULL</text>` : ''}`;
+    };
+    const head = (x, label) => `<text class="jv-head" x="${x + 8}" y="20">${esc(label)}</text>`;
+    // Matched rows and their lines are grouped per key; hovering a group fades the others.
+    const groups = keys.map((k) => {
+      const c = color(k), li = Lr.map((l, i) => (l.key === k ? i : -1)).filter((i) => i >= 0), rj = Rr.map((r, j) => (r.key === k ? j : -1)).filter((j) => j >= 0);
+      const links = li.map((i) => rj.map((j, n) => {
+        const y1 = TOP + i * H + 4 + (rj.length > 1 ? (n * (H - 12)) / (rj.length - 1) : 6), y2 = TOP + j * H + 10, x1 = W, x2 = W + GAP;
+        return `<path class="jv-link" style="stroke:${c}" d="M${x1} ${y1} C${x1 + 70} ${y1} ${x2 - 70} ${y2} ${x2} ${y2}"/>`;
+      }).join('')).join('');
+      return `<g class="jv-g">${links}${li.map((i) => row(Lr[i], i, 0, true, left)).join('')}${rj.map((j) => row(Rr[j], j, W + GAP, true, right)).join('')}</g>`;
     }).join('');
-    let lines = '';
-    Lr.forEach((l, i) => Rr.forEach((r, j) => {
-      if (l.key === null || l.key !== r.key) return;
-      const y1 = TOP + i * H + 10, y2 = TOP + j * H + 10, x1 = W, x2 = W + GAP;
-      lines += `<path class="jv-link" d="M${x1} ${y1} C${x1 + 70} ${y1} ${x2 - 70} ${y2} ${x2} ${y2}"/>`;
-    }));
-    const svg = `<svg class="jv" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(m.name)}">${lines}${box(Lr, 0, lMatch, left, lab(b.left))}${box(Rr, W + GAP, rMatch, right, lab(b.right))}</svg>`;
+    const rest = Lr.map((l, i) => (lMatch[i] ? '' : row(l, i, 0, false, left))).join('') + Rr.map((r, j) => (rMatch[j] ? '' : row(r, j, W + GAP, false, right))).join('');
+    const svg = `<svg class="jv" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(m.name)}">${head(0, lab(b.left))}${head(W + GAP, lab(b.right))}${rest}${groups}</svg>`;
     const buttons = b.modes.length > 1 ? `<div class="seg small-seg" role="tablist" aria-label="${t('mode')}">${b.modes.map((x, i) => `<button data-cr="vizMode" data-key="${key}" data-i="${i}" class="${i === mode ? 'on' : ''}">${x.name}</button>`).join('')}</div>` : '';
     const res = runSql(b.data, m.sql);
     return `${buttons}<div class="viz-scroll">${svg}</div><p class="muted small">${esc(L(m.note))}</p>
@@ -276,6 +295,90 @@
           <div class="bt-leaves"><div class="bt-node">Headphones→203 · Laptop→201</div><div class="bt-node path">Printer→204 · Smartphone→202 · Tablet→205</div></div>
           <div class="ix-row hit"><span>204</span><span>Printer</span></div></div>
         <p class="small"><b>${t('seekSteps')}</b></p></div></div>`;
+  };
+
+  // Conflict-serializability checker: conflicting pairs, dependency graph, cycle or serial order.
+  function parseSchedule(text) {
+    return [...String(text).matchAll(/\b([RW])\s*(\d+)\s*\(\s*([A-Za-z]\w*)\s*\)/gi)].map((m) => ({ op: m[1].toUpperCase(), tx: +m[2], obj: m[3].toUpperCase() }));
+  }
+  function analyseSchedule(ops) {
+    const txs = [...new Set(ops.map((o) => o.tx))].sort((a, b) => a - b);
+    const pairs = [], edges = new Map();
+    ops.forEach((a, i) => ops.slice(i + 1).forEach((b) => {
+      if (a.tx === b.tx || a.obj !== b.obj || (a.op === 'R' && b.op === 'R')) return;
+      pairs.push([a, b]);
+      edges.set(a.tx + '>' + b.tx, [a.tx, b.tx]);
+    }));
+    const out = (x) => [...edges.values()].filter(([a]) => a === x).map(([, b]) => b);
+    // cycle search (DFS), then a serial order (repeatedly take the lowest transaction with no incoming edge)
+    let cycle = null;
+    const state = {}, stack = [];
+    const dfs = (x) => {
+      state[x] = 1; stack.push(x);
+      for (const y of out(x)) {
+        if (cycle) return;
+        if (state[y] === 1) { cycle = stack.slice(stack.indexOf(y)).concat(y); return; }
+        if (!state[y]) dfs(y);
+      }
+      stack.pop(); state[x] = 2;
+    };
+    txs.forEach((x) => { if (!state[x] && !cycle) dfs(x); });
+    let order = null;
+    if (!cycle) {
+      order = []; const left = new Set(txs);
+      while (left.size) {
+        const next = [...left].find((x) => ![...edges.values()].some(([a, b]) => b === x && left.has(a)));
+        order.push(next); left.delete(next);
+      }
+    }
+    return { txs, pairs, edges: [...edges.values()], cycle, order };
+  }
+  const opText = (o) => `${o.op}${o.tx}(${o.obj})`;
+  function depGraph(txs, edges, cycle) {
+    const n = txs.length, R = n > 2 ? 78 : 0, cx = 150, cy = n > 2 ? 105 : 60, W = 300, H = n > 2 ? 210 : 120;
+    const pos = {};
+    txs.forEach((x, i) => { pos[x] = n > 2 ? [cx + R * Math.sin((2 * Math.PI * i) / n), cy - R * Math.cos((2 * Math.PI * i) / n)] : [n === 1 ? cx : 70 + i * 160, cy]; });
+    const onCycle = (a, b) => cycle && cycle.some((x, i) => i < cycle.length - 1 && x === a && cycle[i + 1] === b);
+    const arrows = edges.map(([a, b]) => {
+      const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1;
+      const both = edges.some(([p, q]) => p === b && q === a), bend = both ? 22 : 0;
+      const sx = x1 + (dx / d) * 24, sy = y1 + (dy / d) * 24, ex = x2 - (dx / d) * 27, ey = y2 - (dy / d) * 27;
+      const mx = (sx + ex) / 2 - (dy / d) * bend, my = (sy + ey) / 2 + (dx / d) * bend;
+      return `<path class="dg-edge ${onCycle(a, b) ? 'cyc' : ''}" d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" marker-end="url(#dg-${onCycle(a, b) ? 'c' : 'n'})"/>`;
+    }).join('');
+    const nodes = txs.map((x) => `<circle class="dg-node ${cycle && cycle.includes(x) ? 'cyc' : ''}" cx="${pos[x][0]}" cy="${pos[x][1]}" r="22"/><text class="dg-text" x="${pos[x][0]}" y="${pos[x][1] + 5}" text-anchor="middle">T${x}</text>`).join('');
+    return `<svg class="dg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('depGraph')}">
+      <defs><marker id="dg-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dg-head"/></marker>
+      <marker id="dg-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dg-head cyc"/></marker></defs>${arrows}${nodes}</svg>`;
+  }
+  viz.schedule = (b, key) => {
+    const st = vizState[key] || (vizState[key] = { text: b.presets[0].s, preset: 0 });
+    const ops = parseSchedule(st.text);
+    const presets = `<div class="seg small-seg wrap-seg">${b.presets.map((p, i) => `<button data-cr="schedPreset" data-key="${key}" data-i="${i}" class="${st.preset === i ? 'on' : ''}">${esc(L(p.label))}</button>`).join('')}</div>`;
+    const input = `<label class="small muted" for="sched-${key}">${t('schedLabel')}</label>
+      <div class="sched-in"><input id="sched-${key}" class="study-sql" data-sched="${key}" value="${esc(st.text)}" spellcheck="false" autocomplete="off"><button class="btn" data-cr="schedRun" data-key="${key}">${t('schedCheck')}</button></div>`;
+    if (!ops.length) return `${presets}${input}<div class="check no">${t('schedBad')}</div>`;
+    const a = analyseSchedule(ops);
+    const tl = `<div class="grid-wrap"><table class="grid sched-tl"><thead><tr><th>${t('time')}</th>${ops.map((o, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>${a.txs.map((x) => `<tr><th>T${x}</th>${ops.map((o) => `<td class="${o.tx === x ? (o.op === 'W' ? 'w' : 'r') : ''}">${o.tx === x ? `${o.op}(${o.obj})` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const list = a.pairs.length ? `<ul class="rules small">${a.pairs.map(([p, q]) => `<li><code>${opText(p)}</code> – <code>${opText(q)}</code>: ${esc(t('first', { a: 'T' + p.tx }))}, T${p.tx} → T${q.tx}</li>`).join('')}</ul>` : `<p class="muted small">${t('noConflict')}</p>`;
+    const verdict = a.cycle ? `<div class="check no">${esc(t('serialNo', { c: a.cycle.map((x) => 'T' + x).join(' → ') }))}</div>` : `<div class="check ok">${esc(t('serialOk', { o: a.order.map((x) => 'T' + x).join(' → ') }))}</div>`;
+    return `${presets}${b.presets[st.preset] && b.presets[st.preset].note && st.text === b.presets[st.preset].s ? `<p class="muted small">${rich(L(b.presets[st.preset].note))}</p>` : ''}${input}
+      <h4>${t('timeline')}</h4>${tl}
+      <div class="two"><div><h4>${t('conflicts')}</h4>${list}</div><div><h4>${t('depGraph')}</h4><div class="viz-scroll">${depGraph(a.txs, a.edges, a.cycle)}</div></div></div>${verdict}`;
+  };
+
+  // Number of locks held over time: 2PL and Strict 2PL side by side.
+  viz.phases = () => {
+    const chart = (strict) => {
+      const pts = strict ? '20,150 60,150 60,120 100,120 100,90 140,90 140,60 230,60 230,150 270,150' : '20,150 60,150 60,120 100,120 100,90 140,90 140,60 170,60 170,90 200,90 200,120 230,120 230,150 270,150';
+      return `<svg class="ph" viewBox="0 0 290 185" role="img" aria-label="${strict ? 'Strict 2PL' : '2PL'}">
+        <path class="ph-axis" d="M20 20V150H280"/><text class="ph-ax" x="24" y="16">${t('locksHeld')}</text><text class="ph-ax" x="280" y="168" text-anchor="end">${t('time')}</text>
+        <polyline class="ph-line ${strict ? 'strict' : ''}" points="${pts}"/>
+        <path class="ph-mark" d="M140 30V150"/><text class="ph-note" x="144" y="40">${t('lockPoint')}</text>
+        <text class="ph-note" x="70" y="172">${t('growing')}</text>${strict ? `<text class="ph-note" x="226" y="138" text-anchor="end">${t('commitAll')}</text>` : `<text class="ph-note" x="160" y="172">${t('shrinking')}</text>`}
+      </svg>`;
+    };
+    return `<div class="two"><div><h4>2PL</h4>${chart(false)}<p class="small muted">${t('p2pl')}</p></div><div><h4>Strict 2PL</h4>${chart(true)}<p class="small muted">${t('pStrict')}</p></div></div>`;
   };
 
   /* ======================= blocks ======================= */
@@ -522,6 +625,8 @@
       return setTimeout(tick, 400);
     }
     if (a === 'tx') { txStep(vizState[key], el.dataset.op); return redrawViz(key); }
+    if (a === 'schedPreset') { const tp = C.topics.find((x) => x.id === key.slice(0, key.lastIndexOf('-'))); const blk = tp.blocks[+key.slice(key.lastIndexOf('-') + 1)]; vizState[key] = { preset: +el.dataset.i, text: blk.presets[+el.dataset.i].s }; return redrawViz(key); }
+    if (a === 'schedRun') { vizState[key].preset = -1; vizState[key].text = document.getElementById('sched-' + key).value; return redrawViz(key); }
   });
   document.addEventListener('change', (ev) => {
     const el = ev.target;
@@ -543,12 +648,14 @@
     if (el.type === 'radio' && el.dataset.ans && view.page === 'trial' && trial) trial.answers[el.dataset.ans] = +el.value;
   });
   document.addEventListener('input', (ev) => {
+    if (ev.target.dataset && ev.target.dataset.sched && vizState[ev.target.dataset.sched]) { vizState[ev.target.dataset.sched].text = ev.target.value; return; }
     const id = ev.target.dataset && ev.target.dataset.ans;
     if (!id || ev.target.type === 'radio' || !ctx) return;
     if (view.page === 'trial' && trial) trial.answers[id] = ev.target.value;
     else drafts[id] = ev.target.value;
   });
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.sched) { ev.preventDefault(); const k = ev.target.dataset.sched; vizState[k].preset = -1; redrawViz(k); const i = document.getElementById('sched-' + k); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
     const id = ev.target.dataset && ev.target.dataset.ans;
     if (!id || view.page !== 'topic' || !(ev.ctrlKey || ev.metaKey) || ev.key !== 'Enter') return;
     ev.preventDefault();

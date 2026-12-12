@@ -529,7 +529,11 @@ table.grid tr.miss td { background: rgba(255, 204, 77, .16); }
 .jv-text { fill: var(--text); font: 12.5px var(--mono); }
 .jv-text.dim { fill: var(--faint); }
 .jv-tag { fill: var(--warn); font: 700 11px var(--mono); }
-.jv-link { fill: none; stroke: var(--ember); stroke-width: 1.6; opacity: .75; }
+.jv-link { fill: none; stroke: var(--ember); stroke-width: 2; opacity: .9; }
+.jv-g { transition: opacity .15s; }
+.jv:hover .jv-g { opacity: .25; }
+.jv .jv-g:hover { opacity: 1; }
+.jv .jv-g:hover .jv-link { stroke-width: 3; }
 .path { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .path-node { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ember); background: var(--panel-2); font: 700 14px var(--display); }
 .path-link { display: grid; justify-items: center; font: 11.5px var(--mono); color: var(--muted); min-width: 120px; }
@@ -642,3 +646,25 @@ textarea, code, .answer, .grid, .schema { font-variant-ligatures: none; }
   .tiles.three .tile b { font-size: 24px; white-space: nowrap; }
   .tiles.three .tile b small { font-size: 12px; margin-left: 2px; }
 }
+
+/* concurrency control visuals */
+.wrap-seg { display: flex; flex-wrap: wrap; }
+.sched-in { display: flex; gap: 8px; }
+.sched-in input { flex: 1; min-width: 0; min-height: 0; height: 40px; padding: 8px 12px; font: 14px var(--mono); }
+.sched-tl th, .sched-tl td { text-align: center; }
+.sched-tl td.r { color: #6fb7ff; }
+.sched-tl td.w { color: var(--ember-2); font-weight: 700; }
+.dg { display: block; margin: 0 auto; }
+.dg-node { fill: var(--panel-2); stroke: var(--ember); stroke-width: 2; }
+.dg-node.cyc { stroke: var(--bad); }
+.dg-text { fill: var(--text); font: 700 14px var(--display); }
+.dg-edge { fill: none; stroke: var(--muted); stroke-width: 2; }
+.dg-edge.cyc { stroke: var(--bad); }
+.dg-head { fill: var(--muted); }
+.dg-head.cyc { fill: var(--bad); }
+.ph { width: 100%; max-width: 360px; height: auto; display: block; }
+.ph-axis { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+.ph-ax, .ph-note { fill: var(--muted); font: 11px var(--mono); }
+.ph-line { fill: none; stroke: var(--ember); stroke-width: 3; }
+.ph-line.strict { stroke: #6fb7ff; }
+.ph-mark { stroke: var(--faint); stroke-dasharray: 4 3; }

@@ -52,10 +52,11 @@ The **Study** button opens 13 topics: the 7 main query types plus LIKE, IN, JOIN
 Each has an explanation, syntax, examples from easy to hard with their real results, and one exercise. Content is in `js/lessons.js`.
 
 ## The Crucible
-Switch sections with **The Anvil / The Crucible** in the top bar. The Crucible has 8 topics: complex joins, aggregate functions,
-subqueries, stored procedures, stored functions, triggers, transaction management, and indexes. Each topic page explains the idea
+Switch sections with **The Anvil / The Crucible** in the top bar. The Crucible has 9 topics: complex joins, aggregate functions,
+subqueries, stored procedures, stored functions, triggers, transaction management, concurrency control, and indexes. Each topic page explains the idea
 with worked examples run on real sample data, plus interactive visuals: INNER vs LEFT JOIN links, GROUP BY colouring, the order a
-query runs in, subquery steps, a correlated-subquery trace, a trigger timeline, a money-transfer simulator with power failure, and an index lookup.
+query runs in, subquery steps, a correlated-subquery trace, a trigger timeline, a money-transfer simulator with power failure,
+a schedule checker that draws the dependency graph of any schedule you type, 2PL vs Strict 2PL lock phases, and an index lookup.
 
 Each topic ends with practice questions:
 - **Case-study queries** are graded like the Anvil, with your result compared row by row against the expected output.

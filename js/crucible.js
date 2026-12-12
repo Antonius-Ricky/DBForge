@@ -475,6 +475,116 @@ ORDER BY c.FirstName;`,
       'INNER JOIN hanya mengembalikan baris yang punya pasangan di kedua tabel. LEFT JOIN mengembalikan semua baris tabel kiri; jika tidak ada pasangan, kolom tabel kanan bernilai NULL. Di data contoh, Alice Williams belum pernah memesan: Customers INNER JOIN Orders menghasilkan 8 baris tanpa Alice, sedangkan Customers LEFT JOIN Orders menghasilkan 9 baris, termasuk Alice dengan OrderID NULL. Untuk "setiap pelanggan dan berapa pesanan yang dibuatnya", gunakan LEFT JOIN: SELECT c.FirstName, COUNT(o.OrderID) FROM Customers c LEFT JOIN Orders o ON c.CustomerID = o.CustomerID GROUP BY c.CustomerID, c.FirstName. COUNT(o.OrderID) melewati NULL, sehingga Alice bernilai 0, bukan hilang.']
   });
 
+  /* ---------- concurrency control ---------- */
+  add({
+    id: 'c_cc_conflict', kind: 'choice',
+    q: ['Which pair of operations is a conflict?', 'Pasangan operasi mana yang berkonflik?'],
+    options: [['R1(B) and R3(B)', 'R1(B) dan R3(B)'], ['W2(B) and R2(B)', 'W2(B) dan R2(B)'], ['R1(C) and W3(C)', 'R1(C) dan W3(C)'], ['W1(A) and W2(C)', 'W1(A) dan W2(C)']], answer: 2,
+    explain: ['A conflict needs all three: different transactions, the same object, and at least one write. R1(C)–W3(C) meets all three. Two reads never conflict, one transaction never conflicts with itself, and A and C are different objects.',
+      'Konflik butuh ketiganya: transaksi berbeda, objek sama, dan minimal satu write. R1(C)–W3(C) memenuhi semuanya. Dua read tidak pernah berkonflik, satu transaksi tidak berkonflik dengan dirinya sendiri, dan A dan C adalah objek berbeda.']
+  });
+  add({
+    id: 'c_cc_graph', kind: 'choice',
+    q: ['Schedule: R2(X) W1(X) W2(Y) R1(Y). What can you conclude?', 'Schedule: R2(X) W1(X) W2(Y) R1(Y). Apa kesimpulannya?'],
+    options: [['Conflict serializable, same as T1 → T2', 'Conflict serializable, sama dengan T1 → T2'], ['Conflict serializable, same as T2 → T1', 'Conflict serializable, sama dengan T2 → T1'], ['Not serializable: there is a cycle', 'Tidak serializable: ada siklus'], ['Not serializable: there are no conflicts', 'Tidak serializable: tidak ada konflik']], answer: 1,
+    explain: ['R2(X)–W1(X) and W2(Y)–R1(Y) both have T2 first, so the only edge is T2 → T1. No cycle: the schedule is equivalent to running T2, then T1.',
+      'R2(X)–W1(X) dan W2(Y)–R1(Y) sama-sama T2 duluan, jadi satu-satunya panah adalah T2 → T1. Tidak ada siklus: schedule ini setara dengan menjalankan T2, lalu T1.']
+  });
+  add({
+    id: 'c_cc_strict', kind: 'choice',
+    q: ['What does Strict 2PL add to the basic two-phase locking rule?', 'Apa yang ditambahkan Strict 2PL pada aturan two-phase locking biasa?'],
+    options: [['A transaction may not request two locks at the same time.', 'Transaksi tidak boleh meminta dua lock sekaligus.'], ['Every lock is held until the transaction commits or aborts.', 'Semua lock ditahan sampai transaksi commit atau abort.'], ['Only exclusive locks are used.', 'Hanya exclusive lock yang dipakai.'], ['Older transactions are always aborted first.', 'Transaksi yang lebih tua selalu dibatalkan dulu.']], answer: 1,
+    explain: ['Releasing nothing before the end means no one can read a value that might still be rolled back, so cascading aborts cannot happen.', 'Karena tidak ada lock yang dilepas sebelum selesai, tidak ada yang bisa membaca nilai yang masih mungkin di-rollback, sehingga cascading abort tidak terjadi.']
+  });
+  add({
+    id: 'c_cc_compat', kind: 'choice',
+    q: ['T1 and T2 both hold an S lock on row 201. T3 asks for an X lock on row 201, and T4 asks for an X lock on row 305. What happens?', 'T1 dan T2 sama-sama memegang S lock pada baris 201. T3 meminta X lock pada baris 201, dan T4 meminta X lock pada baris 305. Apa yang terjadi?'],
+    options: [['Both T3 and T4 wait.', 'T3 dan T4 sama-sama menunggu.'], ['T3 waits until T1 and T2 release their locks; T4 gets its lock at once.', 'T3 menunggu sampai T1 dan T2 melepas lock; T4 langsung mendapat lock.'], ['T3 gets its lock because S and X are compatible.', 'T3 mendapat lock karena S dan X kompatibel.'], ['T1 and T2 are aborted so T3 can continue.', 'T1 dan T2 dibatalkan agar T3 bisa lanjut.']], answer: 1,
+    explain: ['X is incompatible with any other lock on the same object, so T3 waits for both readers. Locks are per object: row 305 is free, so T4 is not affected.', 'X tidak kompatibel dengan lock lain pada objek yang sama, jadi T3 menunggu kedua pembaca. Lock berlaku per objek: baris 305 bebas, jadi T4 tidak terpengaruh.']
+  });
+  add({
+    id: 'c_cc_waitdie', kind: 'choice',
+    q: ['TS(T3) = 10 and TS(T6) = 4. T3 asks for a lock that T6 holds. With Wait-Die, what happens?', 'TS(T3) = 10 dan TS(T6) = 4. T3 meminta lock yang dipegang T6. Dengan Wait-Die, apa yang terjadi?'],
+    options: [['T3 waits.', 'T3 menunggu.'], ['T3 is aborted and restarted later with the same timestamp.', 'T3 dibatalkan dan diulang nanti dengan timestamp yang sama.'], ['T6 is aborted.', 'T6 dibatalkan.'], ['Both are aborted.', 'Keduanya dibatalkan.']], answer: 1,
+    explain: ['A smaller timestamp means older. T3 (10) is younger than T6 (4), and in Wait-Die a younger requester "dies". It keeps its original timestamp, so it becomes relatively older over time and will eventually get through.',
+      'Timestamp lebih kecil berarti lebih tua. T3 (10) lebih muda dari T6 (4), dan di Wait-Die peminta yang lebih muda "mati". Ia tetap memakai timestamp aslinya, sehingga lama-kelamaan relatif lebih tua dan akhirnya bisa lewat.']
+  });
+  add({
+    id: 'c_cc_woundwait', kind: 'choice',
+    q: ['TS(T2) = 3 and TS(T8) = 9. T2 asks for a lock that T8 holds. With Wound-Wait, what happens?', 'TS(T2) = 3 dan TS(T8) = 9. T2 meminta lock yang dipegang T8. Dengan Wound-Wait, apa yang terjadi?'],
+    options: [['T2 waits for T8.', 'T2 menunggu T8.'], ['T2 is aborted.', 'T2 dibatalkan.'], ['T8 is aborted ("wounded") and T2 gets the lock.', 'T8 dibatalkan ("dilukai") dan T2 mendapat lock.'], ['Nothing: Wound-Wait only applies to S locks.', 'Tidak ada: Wound-Wait hanya untuk S lock.']], answer: 2,
+    explain: ['T2 is older. In Wound-Wait an older requester takes the lock by aborting the younger holder; a younger requester would wait instead.', 'T2 lebih tua. Di Wound-Wait peminta yang lebih tua mengambil lock dengan membatalkan pemegang yang lebih muda; peminta yang lebih muda akan menunggu.']
+  });
+  add({
+    id: 'c_cc_intention', kind: 'choice',
+    q: ['A transaction updates the price of three products in the Products table. Which locks does it take on the table and on the three rows?', 'Sebuah transaksi mengubah harga tiga produk di tabel Products. Lock apa yang dipasang pada tabel dan pada tiga baris itu?'],
+    options: [['X on the table only', 'X pada tabel saja'], ['IS on the table, S on the rows', 'IS pada tabel, S pada baris'], ['IX on the table, X on the rows', 'IX pada tabel, X pada baris'], ['SIX on the table, X on the rows', 'SIX pada tabel, X pada baris']], answer: 2,
+    explain: ['Writing means X where the work happens (the rows) and IX on every level above. X on the whole table would block everyone else; SIX is only needed when the transaction also reads the whole table.',
+      'Menulis berarti X di tempat kerja (baris) dan IX di semua level di atasnya. X pada seluruh tabel akan memblokir semua orang; SIX hanya diperlukan jika transaksi juga membaca seluruh tabel.']
+  });
+  add({
+    id: 'c_cc_ts', kind: 'choice',
+    q: ['Timestamp ordering: TS(T) = 7. Object Q has RTS(Q) = 9 and WTS(Q) = 4. T wants to write Q. What happens?', 'Timestamp ordering: TS(T) = 7. Objek Q memiliki RTS(Q) = 9 dan WTS(Q) = 4. T ingin menulis Q. Apa yang terjadi?'],
+    options: [['The write is allowed and WTS(Q) becomes 7.', 'Write diizinkan dan WTS(Q) menjadi 7.'], ['The write is ignored (Thomas Write Rule).', 'Write diabaikan (Thomas Write Rule).'], ['T is aborted and restarted with a new timestamp.', 'T dibatalkan dan diulang dengan timestamp baru.'], ['T waits until the reader with timestamp 9 commits.', 'T menunggu sampai pembaca dengan timestamp 9 commit.']], answer: 2,
+    explain: ['Check RTS first: 7 < 9, so a younger transaction has already read Q. It should have seen T’s value, so T’s write comes too late and T restarts.', 'Periksa RTS dulu: 7 < 9, jadi transaksi yang lebih muda sudah membaca Q. Seharusnya ia melihat nilai dari T, jadi write T terlambat dan T diulang.']
+  });
+  add({
+    id: 'c_cc_thomas', kind: 'choice',
+    q: ['TS(T) = 6. Object Q has RTS(Q) = 3 and WTS(Q) = 10. T wants to write Q. With the Thomas Write Rule, what happens?', 'TS(T) = 6. Objek Q memiliki RTS(Q) = 3 dan WTS(Q) = 10. T ingin menulis Q. Dengan Thomas Write Rule, apa yang terjadi?'],
+    options: [['T is aborted.', 'T dibatalkan.'], ['The write is skipped and T continues.', 'Write dilewati dan T melanjutkan.'], ['The write happens and WTS(Q) becomes 6.', 'Write terjadi dan WTS(Q) menjadi 6.'], ['T waits for the writer with timestamp 10.', 'T menunggu penulis dengan timestamp 10.']], answer: 1,
+    explain: ['6 ≥ RTS 3, so no younger transaction has read Q. But 6 < WTS 10: a younger write already exists and would overwrite T’s value in the serial order anyway, so T’s write is simply ignored.', '6 ≥ RTS 3, jadi belum ada transaksi lebih muda yang membaca Q. Tetapi 6 < WTS 10: sudah ada write yang lebih muda yang pada urutan serial akan menimpa nilai T, jadi write T cukup diabaikan.']
+  });
+  add({
+    id: 'e_cc_why', kind: 'essay', size: 'short',
+    q: ['Why does a database used by many people at once need concurrency control? Give one example of a problem that happens without it.', 'Mengapa database yang dipakai banyak orang sekaligus membutuhkan concurrency control? Berikan satu contoh masalah yang terjadi tanpanya.'],
+    keys: [
+      kp('Many transactions run at the same time and their operations interleave.', 'Banyak transaksi berjalan bersamaan dan operasinya saling berselang.', 'same time', 'at once', 'concurren', 'bersamaan', 'sekaligus', 'interleav', 'berselang'),
+      kp('A concrete problem, e.g. lost update, dirty read or inconsistent read.', 'Masalah konkret, misalnya lost update, dirty read, atau pembacaan tidak konsisten.', 'lost update', 'dirty read', 'tertimpa', 'overwrit', 'non.?repeatable', 'phantom', 'cascad'),
+      kp('The goal: the result must equal some serial (one-after-another) execution.', 'Tujuannya: hasil harus sama dengan suatu eksekusi serial (satu per satu).', 'serial', 'one after another', 'satu per satu', 'bergantian'),
+      kp('It is done with locks or timestamps.', 'Dilakukan dengan lock atau timestamp.', 'lock', 'timestamp', 'kunci')
+    ],
+    model: ['Many users run transactions at the same time, and to stay fast the database interleaves their operations. Without rules the interleaving can produce results that no correct order would give. Example, a lost update: the stock of a product is 10; T1 sells 3 and T2 sells 2. Both read 10, T1 writes 7, then T2 writes 8, overwriting T1. The stock should be 5. Concurrency control (locks such as Strict 2PL, or timestamp ordering) only allows interleavings whose result is the same as some serial schedule, where the transactions run one after another.',
+      'Banyak pengguna menjalankan transaksi bersamaan, dan agar cepat database membuat operasinya saling berselang. Tanpa aturan, urutan itu bisa menghasilkan hasil yang tidak mungkin muncul dari urutan yang benar. Contoh lost update: stok sebuah produk 10; T1 menjual 3 dan T2 menjual 2. Keduanya membaca 10, T1 menulis 7, lalu T2 menulis 8 sehingga tulisan T1 tertimpa. Stok seharusnya 5. Concurrency control (lock seperti Strict 2PL, atau timestamp ordering) hanya mengizinkan urutan yang hasilnya sama dengan suatu schedule serial, yaitu transaksi dijalankan satu per satu.']
+  });
+  add({
+    id: 'e_cc_strict', kind: 'essay', size: 'short',
+    q: ['Explain the difference between 2PL and Strict 2PL, and why Strict 2PL prevents cascading aborts.', 'Jelaskan perbedaan 2PL dan Strict 2PL, dan mengapa Strict 2PL mencegah cascading abort.'],
+    keys: [
+      kp('2PL: a growing phase, then a shrinking phase; no new lock after the first release.', '2PL: fase growing lalu shrinking; tidak ada lock baru setelah pelepasan pertama.', 'growing', 'shrinking', 'no new lock', 'tidak (boleh )?(ada )?(meminta )?lock baru', 'two.?phase', 'dua fase'),
+      kp('Strict 2PL holds all locks until COMMIT/ABORT.', 'Strict 2PL menahan semua lock sampai COMMIT/ABORT.', 'until (the )?(end|commit)', 'sampai (akhir|commit|selesai)', 'hold', 'tahan'),
+      kp('With 2PL another transaction can read uncommitted data (dirty read).', 'Dengan 2PL transaksi lain bisa membaca data yang belum di-commit (dirty read).', 'dirty', 'uncommitted', 'belum di.?commit'),
+      kp('If the writer aborts, the reader must abort too (cascading abort); Strict 2PL prevents this.', 'Jika penulis abort, pembaca ikut abort (cascading abort); Strict 2PL mencegahnya.', 'cascad', 'ikut (dibatalkan|abort)', 'also abort')
+    ],
+    model: ['Under 2PL a transaction first only acquires locks (growing phase) and, once it releases any lock, it may not request a new one (shrinking phase); this guarantees conflict serializability. It may still release a lock before it commits. Strict 2PL adds one rule: hold every lock until the transaction ends with COMMIT or ABORT. With plain 2PL, T1 can write A, release its X lock, and T2 can read A before T1 commits: a dirty read. If T1 then aborts, T2 has used a value that never existed and must abort as well, a cascading abort. Under Strict 2PL T2 cannot read A until T1 has finished, so this chain cannot start.',
+      'Pada 2PL transaksi awalnya hanya mengambil lock (fase growing) dan setelah melepas satu lock ia tidak boleh meminta lock baru (fase shrinking); ini menjamin conflict serializability. Namun lock masih boleh dilepas sebelum commit. Strict 2PL menambah satu aturan: tahan semua lock sampai transaksi berakhir dengan COMMIT atau ABORT. Dengan 2PL biasa, T1 bisa menulis A, melepas X lock-nya, lalu T2 membaca A sebelum T1 commit: dirty read. Jika T1 kemudian abort, T2 telah memakai nilai yang tidak pernah ada dan ikut dibatalkan, yaitu cascading abort. Dengan Strict 2PL T2 tidak bisa membaca A sampai T1 selesai, jadi rantai itu tidak bisa terjadi.']
+  });
+  add({
+    id: 'e_cc_serial', kind: 'essay', size: 'long',
+    q: ['What is a conflict serializable schedule, and how do you check whether a schedule is conflict serializable? Use the schedule R1(A) W2(A) R2(B) W1(B) to show the steps.', 'Apa yang dimaksud schedule conflict serializable, dan bagaimana cara memeriksa apakah sebuah schedule conflict serializable? Gunakan schedule R1(A) W2(A) R2(B) W1(B) untuk menunjukkan langkah-langkahnya.'],
+    keys: [
+      kp('Two operations conflict when they are from different transactions, on the same object, and at least one is a write.', 'Dua operasi berkonflik jika dari transaksi berbeda, pada objek sama, dan minimal satu write.', 'same object', 'objek (yang )?sama', 'at least one write', 'minimal satu write', 'different transaction', 'transaksi berbeda'),
+      kp('Conflict serializable = conflict equivalent to a serial schedule (same order of every conflicting pair).', 'Conflict serializable = conflict equivalent dengan schedule serial (urutan semua pasangan konflik sama).', 'equivalent', 'setara', 'serial schedule', 'schedule serial'),
+      kp('Draw a dependency (precedence) graph: an edge Ti → Tj when Ti’s operation comes first.', 'Gambar dependency (precedence) graph: panah Ti → Tj jika operasi Ti lebih dulu.', 'graph', 'graf', 'edge', 'panah', 'arrow'),
+      kp('Serializable if and only if the graph has no cycle; the order is read from the graph.', 'Serializable jika dan hanya jika graph tidak punya siklus; urutannya dibaca dari graph.', 'cycle', 'siklus', 'acyclic'),
+      kp('For the example: T1 → T2 (A) and T2 → T1 (B) form a cycle, so it is not serializable.', 'Untuk contoh: T1 → T2 (A) dan T2 → T1 (B) membentuk siklus, jadi tidak serializable.', 'not (conflict )?serializable', 'tidak (conflict )?serializable', 'bukan (conflict )?serializable')
+    ],
+    model: ['Two operations conflict when they belong to different transactions, use the same object, and at least one of them is a write; swapping such a pair can change the result. A schedule is conflict serializable when it is conflict equivalent to some serial schedule: it contains the same operations and every conflicting pair is in the same order as in that serial schedule. To check it, list every conflicting pair, draw a dependency (precedence) graph with one node per transaction and an edge Ti → Tj when Ti’s operation comes first, and look for a cycle. The schedule is conflict serializable if and only if the graph is acyclic; the serial order is found by repeatedly taking a transaction with no incoming edge. Example R1(A) W2(A) R2(B) W1(B): on A, R1(A)–W2(A) gives T1 → T2; on B, R2(B)–W1(B) gives T2 → T1. The two edges form a cycle, so the schedule is not conflict serializable.',
+      'Dua operasi berkonflik jika berasal dari transaksi berbeda, memakai objek yang sama, dan minimal satu di antaranya write; menukar pasangan seperti itu bisa mengubah hasil. Sebuah schedule conflict serializable jika conflict equivalent (setara) dengan suatu schedule serial: operasinya sama dan setiap pasangan konflik urutannya sama dengan schedule serial tersebut. Cara memeriksanya: daftar semua pasangan konflik, gambar dependency (precedence) graph dengan satu node per transaksi dan panah Ti → Tj jika operasi Ti lebih dulu, lalu cari siklus. Schedule conflict serializable jika dan hanya jika graph tidak punya siklus (acyclic); urutan serialnya didapat dengan terus mengambil transaksi tanpa panah masuk. Contoh R1(A) W2(A) R2(B) W1(B): pada A, R1(A)–W2(A) memberi T1 → T2; pada B, R2(B)–W1(B) memberi T2 → T1. Kedua panah membentuk siklus, jadi schedule ini tidak conflict serializable.']
+  });
+  add({
+    id: 'e_cc_deadlock', kind: 'essay', size: 'long',
+    q: ['Two transactions each hold a lock the other one needs, and both wait forever. Explain what this situation is called and compare the two ways a database can deal with it: prevention (Wait-Die, Wound-Wait) and detection. Which one is usually preferred, and why?', 'Dua transaksi masing-masing memegang lock yang dibutuhkan yang lain, dan keduanya menunggu selamanya. Jelaskan nama situasi ini dan bandingkan dua cara database menanganinya: prevention (Wait-Die, Wound-Wait) dan detection. Mana yang biasanya dipilih, dan mengapa?'],
+    keys: [
+      kp('It is a deadlock: a cycle of transactions waiting for each other’s locks.', 'Ini deadlock: siklus transaksi yang saling menunggu lock.', 'deadlock'),
+      kp('Prevention uses timestamps (older = higher priority) so a cycle can never form.', 'Prevention memakai timestamp (lebih tua = prioritas lebih tinggi) sehingga siklus tidak pernah terbentuk.', 'timestamp', 'older', 'tua', 'priorit'),
+      kp('Wait-Die: an older requester waits, a younger one aborts. Wound-Wait: an older requester aborts the younger holder, a younger one waits.', 'Wait-Die: peminta tua menunggu, yang muda abort. Wound-Wait: peminta tua membatalkan pemegang muda, yang muda menunggu.', 'wait.?die', 'wound'),
+      kp('Detection builds a waits-for graph and aborts one transaction in a cycle (or uses time-outs).', 'Detection membuat waits-for graph dan membatalkan satu transaksi dalam siklus (atau memakai time-out).', 'waits.?for', 'time.?out', 'graph', 'graf'),
+      kp('Detection is usually preferred because deadlocks are rare; prevention may abort transactions that would not deadlock.', 'Detection biasanya dipilih karena deadlock jarang; prevention bisa membatalkan transaksi yang sebenarnya tidak deadlock.', 'rare', 'jarang', 'too many', 'terlalu banyak', 'unnecessar', 'tidak perlu')
+    ],
+    model: ['This is a deadlock: a cycle of transactions in which each one waits for a lock held by the next. Prevention gives every transaction a timestamp when it starts; an older transaction (smaller timestamp) has priority, and the rules make a cycle impossible. In Wait-Die an older requester waits and a younger requester aborts (dies). In Wound-Wait an older requester aborts the younger holder (wounds it) and a younger requester waits. A restarted transaction keeps its original timestamp, so it is not starved. Detection lets transactions wait, keeps a waits-for graph (edge Ti → Tj when Ti waits for Tj), checks it periodically for a cycle, and aborts one transaction in the cycle; a simpler variant aborts a transaction that has waited longer than a time-out. Detection is usually preferred: deadlocks are rare, while prevention may abort many transactions that would never have deadlocked. MariaDB InnoDB, for example, detects deadlocks and rolls back one of the transactions.',
+      'Ini adalah deadlock: siklus transaksi yang masing-masing menunggu lock yang dipegang transaksi berikutnya. Prevention memberi setiap transaksi timestamp saat mulai; transaksi yang lebih tua (timestamp lebih kecil) punya prioritas, dan aturannya membuat siklus tidak mungkin terbentuk. Pada Wait-Die peminta yang lebih tua menunggu dan peminta yang lebih muda abort (mati). Pada Wound-Wait peminta yang lebih tua membatalkan pemegang yang lebih muda (melukainya) dan peminta yang lebih muda menunggu. Transaksi yang diulang tetap memakai timestamp aslinya, jadi tidak kelaparan. Detection membiarkan transaksi menunggu, menyimpan waits-for graph (panah Ti → Tj jika Ti menunggu Tj), memeriksanya berkala untuk mencari siklus, lalu membatalkan satu transaksi dalam siklus; versi sederhananya membatalkan transaksi yang menunggu lebih lama dari time-out. Detection biasanya dipilih: deadlock jarang terjadi, sedangkan prevention bisa membatalkan terlalu banyak transaksi yang sebenarnya tidak akan deadlock. MariaDB InnoDB, misalnya, mendeteksi deadlock dan me-rollback salah satu transaksinya.']
+  });
+
   /* ======================= topics ======================= */
   const P = (en, id) => ({ t: 'p', text: [en, id] });
   const H = (en, id) => ({ t: 'h', text: [en, id] });
@@ -771,6 +881,117 @@ ORDER BY c.FirstName;`,
           'Perintah yang mengubah struktur (CREATE, ALTER, DROP) menyebabkan COMMIT implisit di MariaDB, jadi tidak bisa di-rollback. Transaksi hanya berlaku pada engine transaksional seperti InnoDB.')
       ],
       exercises: ['c_rollback', 'c_acid', 'e_acid', 'e_transfer', 'e_checkout']
+    },
+    {
+      id: 'concurrency', name: ['Concurrency Control', 'Concurrency Control'], data: [],
+      tagline: ['Let many transactions run at once and still get a correct result: schedules, locks, deadlocks and timestamps.', 'Menjalankan banyak transaksi sekaligus dengan hasil tetap benar: schedule, lock, deadlock, dan timestamp.'],
+      blocks: [
+        P('A shop has 10 units of a product. Cashier 1 (T1) sells 3 and cashier 2 (T2) sells 2 at the same moment. Both read **10**, T1 writes **7**, then T2 writes **8** and overwrites T1. The stock should be **5**. This is a **lost update**. Running the transactions one after another would always be correct, but slow; **concurrency control** lets their steps interleave and only allows orders whose result equals some one-after-another order.',
+          'Sebuah toko punya 10 unit produk. Kasir 1 (T1) menjual 3 dan kasir 2 (T2) menjual 2 pada saat yang sama. Keduanya membaca **10**, T1 menulis **7**, lalu T2 menulis **8** dan menimpa tulisan T1. Stok seharusnya **5**. Ini disebut **lost update**. Menjalankan transaksi satu per satu selalu benar tetapi lambat; **concurrency control** mengizinkan langkah-langkahnya berselang, tetapi hanya urutan yang hasilnya sama dengan salah satu urutan satu per satu.'),
+        H('Schedules and conflicts', 'Schedule dan konflik'),
+        P('We write `R1(A)` for "T1 reads A" and `W2(A)` for "T2 writes A". A **schedule** is the order in which the operations of several transactions actually happen. A **serial** schedule runs the transactions one at a time; an **interleaved** schedule mixes them.',
+          'Kita menulis `R1(A)` untuk "T1 membaca A" dan `W2(A)` untuk "T2 menulis A". **Schedule** adalah urutan operasi beberapa transaksi yang benar-benar terjadi. Schedule **serial** menjalankan transaksi satu per satu; schedule **interleaved** mencampurnya.'),
+        P('Two operations **conflict** when all three hold: they belong to **different transactions**, use the **same object**, and **at least one is a write**. Swapping a conflicting pair can change the result; swapping anything else cannot.',
+          'Dua operasi **berkonflik** jika ketiga syarat terpenuhi: dari **transaksi berbeda**, memakai **objek yang sama**, dan **minimal satu write**. Menukar pasangan yang berkonflik bisa mengubah hasil; menukar pasangan lain tidak.'),
+        TABLE([['Pair', 'Pasangan'], ['Conflict?', 'Konflik?'], ['Why', 'Alasan']], [
+          [['`R1(A)`, `R2(A)`', '`R1(A)`, `R2(A)`'], ['No', 'Tidak'], ['Two reads see the same value in any order', 'Dua read melihat nilai yang sama dalam urutan apa pun']],
+          [['`R1(A)`, `W2(A)`', '`R1(A)`, `W2(A)`'], ['Yes', 'Ya'], ['What T1 reads depends on the order', 'Yang dibaca T1 tergantung urutannya']],
+          [['`W1(A)`, `W2(A)`', '`W1(A)`, `W2(A)`'], ['Yes', 'Ya'], ['The last writer decides the final value', 'Penulis terakhir menentukan nilai akhir']],
+          [['`W1(A)`, `W2(B)`', '`W1(A)`, `W2(B)`'], ['No', 'Tidak'], ['Different objects', 'Objek berbeda']],
+          [['`R1(A)`, `W1(A)`', '`R1(A)`, `W1(A)`'], ['No', 'Tidak'], ['Same transaction: its own order is fixed', 'Transaksi sama: urutannya sendiri sudah tetap']]
+        ]),
+        H('Conflict serializability and the dependency graph', 'Conflict serializability dan dependency graph'),
+        P('A schedule is **conflict serializable** when every conflicting pair is in the same order as in some serial schedule, so it gives the same result as that serial order. To check it, draw a **dependency graph** (also called a precedence graph): one node per transaction, and an arrow **Ti → Tj** for every conflicting pair where Ti comes first. The schedule is conflict serializable **if and only if the graph has no cycle**; the serial order is found by repeatedly taking a transaction that has no incoming arrow. Pick an example or type your own schedule.',
+          'Schedule disebut **conflict serializable** jika setiap pasangan konflik urutannya sama dengan suatu schedule serial, sehingga hasilnya sama dengan urutan serial itu. Untuk memeriksanya, gambar **dependency graph** (disebut juga precedence graph): satu node per transaksi, dan panah **Ti → Tj** untuk setiap pasangan konflik di mana Ti lebih dulu. Schedule conflict serializable **jika dan hanya jika graph tidak punya siklus**; urutan serialnya didapat dengan terus mengambil transaksi yang tidak punya panah masuk. Pilih contoh atau ketik schedule sendiri.'),
+        { t: 'viz', kind: 'schedule', presets: [
+          { label: ['Two transactions', 'Dua transaksi'], s: 'R1(A) W1(A) R2(A) W2(A) R1(B) W1(B) R2(B) W2(B)',
+            note: ['T1 always touches A and B before T2 does, so every arrow points T1 → T2.', 'T1 selalu menyentuh A dan B sebelum T2, jadi semua panah menunjuk T1 → T2.'] },
+          { label: ['Lost update', 'Lost update'], s: 'R1(A) R2(A) W1(A) W2(A)',
+            note: ['The stock example: both read before either writes. The arrows go both ways.', 'Contoh stok: keduanya membaca sebelum ada yang menulis. Panahnya dua arah.'] },
+          { label: ['Three, no cycle', 'Tiga, tanpa siklus'], s: 'W1(A) R2(A) W2(B) R3(B) R3(A)',
+            note: ['Group the pairs per object first: A gives T1 → T2 and T1 → T3, B gives T2 → T3.', 'Kelompokkan pasangan per objek dulu: A memberi T1 → T2 dan T1 → T3, B memberi T2 → T3.'] },
+          { label: ['Three, cycle', 'Tiga, ada siklus'], s: 'R1(X) W2(X) R2(Y) W3(Y) R3(Z) W1(Z)',
+            note: ['Each pair alone looks harmless, but together they form T1 → T2 → T3 → T1.', 'Setiap pasangan sendiri tampak aman, tetapi bersama membentuk T1 → T2 → T3 → T1.'] }
+        ] },
+        H('Locks: shared and exclusive', 'Lock: shared dan exclusive'),
+        P('Checking schedules afterwards is not enough; the database must stop bad schedules while they happen. Most databases use **locks**. A transaction takes an **S (shared)** lock before reading an object and an **X (exclusive)** lock before writing it. Many transactions may share an S lock, but an X lock allows no one else. Locks are per object: an X lock on row 201 does not affect row 305.',
+          'Memeriksa schedule setelahnya tidak cukup; database harus menghentikan schedule yang salah saat terjadi. Kebanyakan database memakai **lock**. Transaksi mengambil **S (shared)** lock sebelum membaca objek dan **X (exclusive)** lock sebelum menulisnya. Banyak transaksi boleh berbagi S lock, tetapi X lock tidak mengizinkan siapa pun yang lain. Lock berlaku per objek: X lock pada baris 201 tidak memengaruhi baris 305.'),
+        TABLE([['Held \\ Requested', 'Dipegang \\ Diminta'], ['S', 'S'], ['X', 'X']], [
+          [['none', 'tidak ada'], ['granted', 'diberikan'], ['granted', 'diberikan']],
+          [['S', 'S'], ['granted', 'diberikan'], ['wait', 'tunggu']],
+          [['X', 'X'], ['wait', 'tunggu'], ['wait', 'tunggu']]
+        ]),
+        P('The **lock manager** keeps a lock table: for each locked object, which transactions hold it, in which mode, and a queue of waiting requests. A new S request waits if anyone is already queued, even when the current holders only have S; otherwise a stream of readers could keep a waiting writer out forever (**starvation**). A transaction that holds S and now wants to write may **upgrade** to X; the upgrade goes ahead of the queue, because making it wait behind a request that is itself waiting for this S lock would be a deadlock.',
+          '**Lock manager** menyimpan tabel lock: untuk setiap objek yang dikunci, transaksi mana yang memegangnya, dengan mode apa, dan antrean permintaan yang menunggu. Permintaan S baru ikut antre jika sudah ada yang mengantre, walaupun pemegang saat ini hanya S; kalau tidak, aliran pembaca bisa membuat penulis yang menunggu tidak pernah dapat giliran (**starvation**). Transaksi yang memegang S dan ingin menulis bisa **upgrade** ke X; upgrade didahulukan dari antrean, karena menunggu di belakang permintaan yang justru menunggu S lock ini akan menjadi deadlock.'),
+        H('Two-phase locking (2PL) and Strict 2PL', 'Two-phase locking (2PL) dan Strict 2PL'),
+        P('Locks alone do not guarantee a correct schedule: if T1 releases A early and locks B later, T2 can slip in between. **2PL** adds one rule: **once a transaction releases any lock, it may not acquire a new one**. Every transaction therefore has a **growing** phase and then a **shrinking** phase, and 2PL guarantees conflict serializability. **Strict 2PL** goes further and holds **every lock until COMMIT or ROLLBACK**.',
+          'Lock saja tidak menjamin schedule yang benar: jika T1 melepas A lebih awal lalu mengunci B belakangan, T2 bisa menyelinap di antaranya. **2PL** menambah satu aturan: **setelah transaksi melepas satu lock, ia tidak boleh mengambil lock baru**. Setiap transaksi punya fase **growing** lalu fase **shrinking**, dan 2PL menjamin conflict serializability. **Strict 2PL** lebih jauh lagi dan menahan **semua lock sampai COMMIT atau ROLLBACK**.'),
+        { t: 'viz', kind: 'phases' },
+        P('Why strict? With plain 2PL, T1 can write A, release it, and T2 reads A before T1 commits (a **dirty read**). If T1 then rolls back, T2 used a value that never existed and must be rolled back too: a **cascading abort**. If T2 had already committed, the schedule could not be repaired at all (it is **not recoverable**). Strict 2PL makes this impossible, which is why real databases such as InnoDB use it.',
+          'Mengapa strict? Dengan 2PL biasa, T1 bisa menulis A, melepasnya, lalu T2 membaca A sebelum T1 commit (**dirty read**). Jika T1 kemudian rollback, T2 telah memakai nilai yang tidak pernah ada dan harus ikut di-rollback: **cascading abort**. Jika T2 sudah commit, schedule itu tidak bisa diperbaiki sama sekali (**tidak recoverable**). Strict 2PL membuat hal ini mustahil, karena itu database nyata seperti InnoDB memakainya.'),
+        TABLE([['', ''], ['2PL', '2PL'], ['Strict 2PL', 'Strict 2PL']], [
+          [['Releases locks', 'Melepas lock'], ['Gradually, after the lock point', 'Bertahap, setelah lock point'], ['All at once, at COMMIT/ROLLBACK', 'Sekaligus, saat COMMIT/ROLLBACK']],
+          [['Conflict serializable', 'Conflict serializable'], ['Yes', 'Ya'], ['Yes', 'Ya']],
+          [['Dirty reads, cascading aborts', 'Dirty read, cascading abort'], ['Possible', 'Mungkin'], ['Prevented', 'Dicegah']]
+        ]),
+        CODE("START TRANSACTION;\nSELECT Quantity FROM Products WHERE ProductID = 201 FOR UPDATE;  -- X lock on this row\nUPDATE Products SET Quantity = Quantity - 3 WHERE ProductID = 201;\nCOMMIT;  -- all locks are released here",
+          'In MariaDB, `SELECT … FOR UPDATE` takes an X lock and `SELECT … LOCK IN SHARE MODE` takes an S lock. With this pattern the stock example cannot lose an update: T2 waits at its SELECT until T1 commits, then reads 7.',
+          'Di MariaDB, `SELECT … FOR UPDATE` mengambil X lock dan `SELECT … LOCK IN SHARE MODE` mengambil S lock. Dengan pola ini contoh stok tidak bisa kehilangan update: T2 menunggu di SELECT-nya sampai T1 commit, lalu membaca 7.'),
+        H('Deadlocks', 'Deadlock'),
+        P('Locks bring a new problem. T1 locks A, T2 locks B, then T1 asks for B and T2 asks for A: each waits for the other, forever. A **deadlock** is a cycle of transactions waiting for each other’s locks. There are two ways to deal with it.',
+          'Lock membawa masalah baru. T1 mengunci A, T2 mengunci B, lalu T1 meminta B dan T2 meminta A: masing-masing menunggu yang lain, selamanya. **Deadlock** adalah siklus transaksi yang saling menunggu lock. Ada dua cara menanganinya.'),
+        P('**Prevention** gives each transaction a timestamp when it starts; a smaller timestamp means **older**, and older transactions have priority. When Ti requests a lock that Tj holds:',
+          '**Prevention** memberi setiap transaksi timestamp saat mulai; timestamp lebih kecil berarti **lebih tua**, dan transaksi yang lebih tua punya prioritas. Saat Ti meminta lock yang dipegang Tj:'),
+        TABLE([['Requester Ti is…', 'Peminta Ti…'], ['Wait-Die (non-preemptive)', 'Wait-Die (non-preemptive)'], ['Wound-Wait (preemptive)', 'Wound-Wait (preemptive)']], [
+          [['Older than Tj', 'Lebih tua dari Tj'], ['Ti waits', 'Ti menunggu'], ['Tj is aborted ("wounded"), Ti gets the lock', 'Tj dibatalkan ("dilukai"), Ti mendapat lock']],
+          [['Younger than Tj', 'Lebih muda dari Tj'], ['Ti is aborted ("dies")', 'Ti dibatalkan ("mati")'], ['Ti waits', 'Ti menunggu']]
+        ]),
+        P('In both schemes the older transaction is never the victim, so no cycle can form. An aborted transaction restarts with its **original** timestamp, so it grows relatively older and cannot be starved. Wait-Die never disturbs a lock holder, but a young transaction may die many times; Wound-Wait lets the young one simply wait, but a holder can be aborted halfway through its work.',
+          'Pada kedua skema transaksi yang lebih tua tidak pernah menjadi korban, jadi siklus tidak bisa terbentuk. Transaksi yang dibatalkan diulang dengan timestamp **aslinya**, sehingga relatif makin tua dan tidak bisa kelaparan. Wait-Die tidak pernah mengganggu pemegang lock, tetapi transaksi muda bisa mati berkali-kali; Wound-Wait membiarkan yang muda menunggu, tetapi pemegang lock bisa dibatalkan di tengah pekerjaannya.'),
+        P('**Detection** lets transactions wait and keeps a **waits-for graph**: an arrow Ti → Tj when Ti waits for Tj. It checks the graph regularly; a cycle is a deadlock, and one transaction in the cycle is rolled back. A simpler variant aborts any transaction that has waited longer than a **time-out**. Do not confuse the two graphs: in a dependency graph an arrow means "came first in a conflict", in a waits-for graph it means "is waiting for".',
+          '**Detection** membiarkan transaksi menunggu dan menyimpan **waits-for graph**: panah Ti → Tj jika Ti menunggu Tj. Graph diperiksa berkala; siklus berarti deadlock, dan satu transaksi dalam siklus di-rollback. Versi sederhananya membatalkan transaksi yang menunggu lebih lama dari **time-out**. Jangan tertukar: pada dependency graph panah berarti "lebih dulu dalam konflik", pada waits-for graph berarti "sedang menunggu".'),
+        TIP('Detection is usually the better choice, because deadlocks are rare and prevention can abort transactions that would never have deadlocked. MariaDB InnoDB detects deadlocks itself and rolls back one transaction with error 1213 ("Deadlock found when trying to get lock"); the application should simply retry it. Locking rows in the same order in every transaction makes deadlocks much less likely.',
+          'Detection biasanya pilihan yang lebih baik, karena deadlock jarang dan prevention bisa membatalkan transaksi yang sebenarnya tidak akan deadlock. MariaDB InnoDB mendeteksi deadlock sendiri dan me-rollback satu transaksi dengan error 1213 ("Deadlock found when trying to get lock"); aplikasi cukup mengulanginya. Mengunci baris dengan urutan yang sama di setiap transaksi membuat deadlock jauh lebih jarang.'),
+        H('Locking at several levels: intention locks', 'Lock di beberapa level: intention lock'),
+        P('Data is nested: a database contains tables, tables contain pages, pages contain rows. Locking single rows gives the most concurrency but costs the most bookkeeping; locking a whole table is cheap but blocks everyone. With **multiple-granularity locking** each transaction locks at the level that suits it. To let a table-level request see quickly that someone is working on a row inside, a transaction first puts an **intention lock** on every level above the row.',
+          'Data bersarang: database berisi tabel, tabel berisi page, page berisi baris. Mengunci per baris memberi concurrency paling tinggi tetapi pencatatannya paling mahal; mengunci seluruh tabel murah tetapi memblokir semua orang. Dengan **multiple-granularity locking** setiap transaksi mengunci di level yang sesuai. Agar permintaan di level tabel cepat tahu bahwa ada yang bekerja pada baris di dalamnya, transaksi lebih dulu memasang **intention lock** di setiap level di atas baris itu.'),
+        TABLE([['Lock', 'Lock'], ['Meaning', 'Arti'], ['Typical use', 'Contoh pemakaian']], [
+          [['IS', 'IS'], ['Will read some things inside', 'Akan membaca sebagian isi di dalamnya'], ['Table, when reading a few rows', 'Tabel, saat membaca beberapa baris']],
+          [['IX', 'IX'], ['Will write some things inside', 'Akan menulis sebagian isi di dalamnya'], ['Table, when changing a few rows', 'Tabel, saat mengubah beberapa baris']],
+          [['S', 'S'], ['Reads this object and everything in it', 'Membaca objek ini dan seluruh isinya'], ['Table, for a full scan', 'Tabel, untuk membaca semuanya']],
+          [['SIX', 'SIX'], ['S and IX together: read all, change some', 'S dan IX sekaligus: baca semua, ubah sebagian'], ['Table, scan and update a few rows', 'Tabel, scan lalu ubah beberapa baris']],
+          [['X', 'X'], ['Writes this object and everything in it', 'Menulis objek ini dan seluruh isinya'], ['Row being changed (or a whole table)', 'Baris yang diubah (atau seluruh tabel)']]
+        ]),
+        TABLE([['Held \\ Requested', 'Dipegang \\ Diminta'], ['IS', 'IS'], ['IX', 'IX'], ['S', 'S'], ['SIX', 'SIX'], ['X', 'X']], [
+          [['IS', 'IS'], ['yes', 'ya'], ['yes', 'ya'], ['yes', 'ya'], ['yes', 'ya'], ['no', 'tidak']],
+          [['IX', 'IX'], ['yes', 'ya'], ['yes', 'ya'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak']],
+          [['S', 'S'], ['yes', 'ya'], ['no', 'tidak'], ['yes', 'ya'], ['no', 'tidak'], ['no', 'tidak']],
+          [['SIX', 'SIX'], ['yes', 'ya'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak']],
+          [['X', 'X'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak'], ['no', 'tidak']]
+        ]),
+        LIST(['Start at the top of the hierarchy (the database) and work down.', 'Mulai dari puncak hierarki (database) lalu turun.'],
+          ['To take S or IS on a node, hold IS or IX on its parent.', 'Untuk mengambil S atau IS pada sebuah node, pegang IS atau IX pada induknya.'],
+          ['To take X, IX or SIX on a node, hold IX or SIX on its parent.', 'Untuk mengambil X, IX, atau SIX pada sebuah node, pegang IX atau SIX pada induknya.'],
+          ['Release bottom-up, so a row is never locked while the sign above it is already gone.', 'Lepas dari bawah ke atas, agar baris tidak pernah terkunci saat tanda di atasnya sudah hilang.']),
+        P('Intention locks never clash with each other (IS, IX: two transactions may work on different rows); the real check happens on the rows. A clash appears only when someone claims a whole object: S on a table cannot coexist with IX, and X coexists with nothing. When a transaction has locked too many rows, the database may replace them with one table lock (**lock escalation**).',
+          'Intention lock tidak pernah bentrok satu sama lain (IS, IX: dua transaksi bisa bekerja pada baris berbeda); pemeriksaan sebenarnya terjadi di baris. Bentrok baru muncul saat ada yang mengklaim seluruh objek: S pada tabel tidak bisa bersama IX, dan X tidak bisa bersama apa pun. Jika transaksi sudah mengunci terlalu banyak baris, database bisa menggantinya dengan satu lock tabel (**lock escalation**).'),
+        H('Timestamp ordering: without locks', 'Timestamp ordering: tanpa lock'),
+        P('Instead of making transactions wait, **timestamp ordering** decides the serial order in advance: the order of their timestamps. Every object O remembers **RTS(O)**, the largest timestamp that has read it, and **WTS(O)**, the largest timestamp that has written it. An operation that arrives "too late" for that order is not delayed; its transaction is restarted with a new, larger timestamp.',
+          'Alih-alih membuat transaksi menunggu, **timestamp ordering** menentukan urutan serial di awal: urutan timestamp-nya. Setiap objek O mengingat **RTS(O)**, timestamp terbesar yang pernah membacanya, dan **WTS(O)**, timestamp terbesar yang pernah menulisnya. Operasi yang datang "terlambat" untuk urutan itu tidak ditunda; transaksinya diulang dengan timestamp baru yang lebih besar.'),
+        TABLE([['T wants to…', 'T ingin…'], ['Check', 'Pemeriksaan'], ['Result', 'Hasil']], [
+          [['Read O', 'Membaca O'], ['`TS(T) < WTS(O)`', '`TS(T) < WTS(O)`'], ['A younger transaction already overwrote O: restart T', 'Transaksi lebih muda sudah menimpa O: ulang T']],
+          [['Read O', 'Membaca O'], ['otherwise', 'selain itu'], ['Read, and set RTS(O) = max(RTS(O), TS(T))', 'Baca, lalu RTS(O) = max(RTS(O), TS(T))']],
+          [['Write O', 'Menulis O'], ['`TS(T) < RTS(O)`', '`TS(T) < RTS(O)`'], ['A younger transaction already read the old value: restart T', 'Transaksi lebih muda sudah membaca nilai lama: ulang T']],
+          [['Write O', 'Menulis O'], ['`TS(T) < WTS(O)`', '`TS(T) < WTS(O)`'], ['Thomas Write Rule: skip this outdated write, T continues', 'Thomas Write Rule: lewati write yang usang ini, T lanjut']],
+          [['Write O', 'Menulis O'], ['otherwise', 'selain itu'], ['Write, and set WTS(O) = TS(T)', 'Tulis, lalu WTS(O) = TS(T)']]
+        ]),
+        P('Check the write rules in this order: RTS first, then WTS. The **Thomas Write Rule** is safe because in the serial order a younger write would overwrite T’s value anyway, and nobody read in between. Plain timestamp ordering can allow a transaction to read uncommitted data and commit before the writer aborts, which is not recoverable; real systems therefore buffer writes until the writer commits and make such readers wait, much like Strict 2PL.',
+          'Periksa aturan write dengan urutan ini: RTS dulu, baru WTS. **Thomas Write Rule** aman karena pada urutan serial write yang lebih muda akan menimpa nilai T juga, dan tidak ada yang membaca di antaranya. Timestamp ordering biasa bisa membiarkan transaksi membaca data yang belum di-commit lalu commit sebelum penulisnya abort, sehingga tidak recoverable; karena itu sistem nyata menyimpan write sampai penulisnya commit dan membuat pembaca seperti itu menunggu, mirip Strict 2PL.'),
+        H('Phantoms', 'Phantom'),
+        P('Row locks only cover rows that already exist. If T1 counts the products in category 3 and T2 then inserts a new one and commits, T1’s second count is different: a **phantom** row. Locking the whole table, or locking the **range** of an index (InnoDB uses next-key locks under REPEATABLE READ and SERIALIZABLE), stops the insert until T1 is finished.',
+          'Lock baris hanya mencakup baris yang sudah ada. Jika T1 menghitung produk di kategori 3 lalu T2 menambah produk baru dan commit, hitungan kedua T1 berbeda: baris **phantom**. Mengunci seluruh tabel, atau mengunci **rentang** pada index (InnoDB memakai next-key lock pada REPEATABLE READ dan SERIALIZABLE), menahan insert itu sampai T1 selesai.')
+      ],
+      exercises: ['c_cc_conflict', 'c_cc_graph', 'e_cc_why', 'c_cc_compat', 'c_cc_strict', 'e_cc_strict', 'c_cc_waitdie', 'c_cc_woundwait', 'c_cc_intention', 'c_cc_ts', 'c_cc_thomas', 'e_cc_serial', 'e_cc_deadlock']
     },
     {
       id: 'index', name: ['Indexes', 'Index'], data: [],
